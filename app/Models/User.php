@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\GroupMemberStatus;
+use App\Enums\GroupStatus;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -57,5 +59,10 @@ class User extends Authenticatable implements MustVerifyEmail
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
+    }
+
+    public function activeGroup(): ?Group
+    {
+        return $this->groups()->wherePivot('status', GroupMemberStatus::ACTIVE)->where('groups.status', GroupStatus::ACTIVE)->first();
     }
 }
