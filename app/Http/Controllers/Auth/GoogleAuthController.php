@@ -8,8 +8,8 @@ use App\Services\GroupService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Laravel\Socialite\Facades\Socialite;
 use Illuminate\Support\Str;
+use Laravel\Socialite\Facades\Socialite;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
 class GoogleAuthController extends Controller
@@ -18,14 +18,16 @@ class GoogleAuthController extends Controller
         private GroupService $groupService,
     ) {}
 
-    public function redirect(): RedirectResponse {
+    public function redirect(): RedirectResponse
+    {
         return Socialite::driver('google')->redirect();
     }
 
-    public function callback(Request $request): RedirectResponse {
-        try{
+    public function callback(Request $request): RedirectResponse
+    {
+        try {
             $googleUser = Socialite::driver('google')->user();
-        } catch(\Throwable $e) {
+        } catch (\Throwable $e) {
             return redirect('/login')->withErrors(['email' => 'Não foi possível autenticar com o Google.']);
         }
 
