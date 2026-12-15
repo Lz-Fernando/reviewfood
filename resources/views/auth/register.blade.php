@@ -8,8 +8,19 @@
         </p>
     </div>
 
-    <form class="w-full flex flex-col gap-4" method="POST" action="{{ route('register') }}" novalidate autocomplete="off" data-password-validation>
+    <form
+        class="w-full flex flex-col gap-4"
+        method="POST"
+        action="{{ route('register') }}"
+        novalidate
+        autocomplete="off"
+        data-ajax-form
+        data-password-validation
+        data-success-redirect="{{ route('verification.notice') }}"
+    >
         @csrf
+
+        <div data-form-general-error role="alert" class="hidden rounded-lg bg-error-container border border-error/30 px-4 py-3 text-xs text-on-error-container text-left"></div>
 
         <div class="w-full text-left">
             <label class="block text-xs font-medium text-on-surface-variant mb-1.5" for="name">
@@ -19,6 +30,7 @@
                 id="name"
                 name="name"
                 type="text"
+                data-label="nome"
                 value="{{ old('name') }}"
                 maxlength="120"
                 required
@@ -33,8 +45,9 @@
                 ])
             />
             @error('name')
-                <p class="mt-1.5 text-xs text-error">{{ $message }}</p>
+                <p data-server-error-for="name" class="mt-1.5 text-xs text-error">{{ $message }}</p>
             @enderror
+            <p data-field-error="name" class="mt-1.5 text-xs text-error hidden" role="alert"></p>
         </div>
 
         <div class="w-full text-left">
@@ -45,6 +58,7 @@
                 id="email"
                 name="email"
                 type="email"
+                data-label="e-mail"
                 value="{{ old('email') }}"
                 required
                 autocomplete="off"
@@ -57,8 +71,9 @@
                 ])
             />
             @error('email')
-                <p class="mt-1.5 text-xs text-error">{{ $message }}</p>
+                <p data-server-error-for="email" class="mt-1.5 text-xs text-error">{{ $message }}</p>
             @enderror
+            <p data-field-error="email" class="mt-1.5 text-xs text-error hidden" role="alert"></p>
         </div>
 
         <div class="w-full text-left">
@@ -69,11 +84,12 @@
                 id="password"
                 name="password"
                 type="password"
+                data-label="senha"
                 required
                 autocomplete="new-password"
                 placeholder="Mínimo 8 caracteres, Aa1!"
                 data-password-input
-                @if ($errors->has('password')) data-server-error="true" aria-invalid="true" @endif
+                @error('password') aria-invalid="true" @enderror
                 @class([
                     'w-full min-h-[44px] bg-surface-container-lowest border rounded-lg px-4 py-2.5 text-base text-on-surface focus:outline-none focus:ring-1 transition-colors placeholder:text-on-surface-variant/50',
                     'border-error focus:border-error focus:ring-error' => $errors->has('password'),
@@ -81,9 +97,9 @@
                 ])
             />
             @error('password')
-                <p class="mt-1.5 text-xs text-error">{{ $message }}</p>
+                <p data-server-error-for="password" class="mt-1.5 text-xs text-error">{{ $message }}</p>
             @enderror
-            <p data-password-client-error class="mt-1.5 text-xs text-error hidden" role="alert"></p>
+            <p data-field-error="password" class="mt-1.5 text-xs text-error hidden" role="alert"></p>
             <x-password-requirements />
         </div>
 
@@ -95,6 +111,7 @@
                 id="password_confirmation"
                 name="password_confirmation"
                 type="password"
+                data-label="confirmação de senha"
                 required
                 autocomplete="new-password"
                 placeholder="Repita sua senha"
@@ -107,9 +124,9 @@
                 ])
             />
             @error('password_confirmation')
-                <p class="mt-1.5 text-xs text-error">{{ $message }}</p>
+                <p data-server-error-for="password_confirmation" class="mt-1.5 text-xs text-error">{{ $message }}</p>
             @enderror
-            <p data-password-confirm-error class="mt-1.5 text-xs text-error hidden" role="alert"></p>
+            <p data-field-error="password_confirmation" class="mt-1.5 text-xs text-error hidden" role="alert"></p>
             <p data-password-confirm-success class="mt-1.5 text-xs text-emerald-700 hidden">As senhas conferem.</p>
         </div>
 

@@ -1,0 +1,6 @@
+{
+    "The provided password does not match your current password.": "A senha atual informada não confere.",
+    "These credentials do not match our records.": "E-mail ou senha inválidos.",
+    "We have emailed your password reset link.": "Enviamos o link de redefinição de senha para o seu e-mail.",
+    "Your password has been reset.": "Sua senha foi redefinida com sucesso."
+}

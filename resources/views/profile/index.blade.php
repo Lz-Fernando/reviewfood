@@ -126,9 +126,20 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('user-profile-information.update') }}" class="flex flex-col gap-4" novalidate autocomplete="off">
+                <form
+                    method="POST"
+                    action="{{ route('user-profile-information.update') }}"
+                    class="flex flex-col gap-4"
+                    novalidate
+                    autocomplete="off"
+                    data-ajax-form
+                    data-success-message="Dados pessoais atualizados com sucesso."
+                >
                     @csrf
                     @method('PUT')
+
+                    <div data-form-status role="status" class="hidden rounded-lg bg-primary-fixed/50 border border-primary/20 px-4 py-3 text-sm text-on-primary-fixed"></div>
+                    <div data-form-general-error role="alert" class="hidden rounded-lg bg-error-container border border-error/30 px-4 py-3 text-xs text-on-error-container"></div>
 
                     <div>
                         <label for="name" class="block text-xs font-medium text-on-surface-variant mb-1.5">
@@ -138,6 +149,7 @@
                             id="name"
                             name="name"
                             type="text"
+                            data-label="nome"
                             maxlength="120"
                             required
                             autocomplete="off"
@@ -150,8 +162,9 @@
                             ])
                         />
                         @error('name', 'updateProfileInformation')
-                            <p class="mt-1.5 text-xs text-error">{{ $message }}</p>
+                            <p data-server-error-for="name" class="mt-1.5 text-xs text-error">{{ $message }}</p>
                         @enderror
+                        <p data-field-error="name" class="mt-1.5 text-xs text-error hidden" role="alert"></p>
                     </div>
 
                     <div>
@@ -162,6 +175,7 @@
                             id="email"
                             name="email"
                             type="email"
+                            data-label="e-mail"
                             required
                             autocomplete="off"
                             value="{{ old('email', $user->email) }}"
@@ -173,8 +187,9 @@
                             ])
                         />
                         @error('email', 'updateProfileInformation')
-                            <p class="mt-1.5 text-xs text-error">{{ $message }}</p>
+                            <p data-server-error-for="email" class="mt-1.5 text-xs text-error">{{ $message }}</p>
                         @enderror
+                        <p data-field-error="email" class="mt-1.5 text-xs text-error hidden" role="alert"></p>
                     </div>
 
                     <div class="pt-1">
@@ -204,9 +219,22 @@
                         </div>
                     @endif
 
-                    <form method="POST" action="{{ route('user-password.update') }}" class="flex flex-col gap-4" novalidate autocomplete="off" data-password-validation>
+                    <form
+                        method="POST"
+                        action="{{ route('user-password.update') }}"
+                        class="flex flex-col gap-4"
+                        novalidate
+                        autocomplete="off"
+                        data-ajax-form
+                        data-password-validation
+                        data-reset-on-success
+                        data-success-message="Senha atualizada com sucesso."
+                    >
                         @csrf
                         @method('PUT')
+
+                        <div data-form-status role="status" class="hidden rounded-lg bg-primary-fixed/50 border border-primary/20 px-4 py-3 text-sm text-on-primary-fixed"></div>
+                        <div data-form-general-error role="alert" class="hidden rounded-lg bg-error-container border border-error/30 px-4 py-3 text-xs text-on-error-container"></div>
 
                         <div>
                             <label for="current_password" class="block text-xs font-medium text-on-surface-variant mb-1.5">
@@ -216,6 +244,7 @@
                                 id="current_password"
                                 name="current_password"
                                 type="password"
+                                data-label="senha atual"
                                 required
                                 autocomplete="off"
                                 @error('current_password', 'updatePassword') aria-invalid="true" @enderror
@@ -226,8 +255,9 @@
                                 ])
                             />
                             @error('current_password', 'updatePassword')
-                                <p class="mt-1.5 text-xs text-error">{{ $message }}</p>
+                                <p data-server-error-for="current_password" class="mt-1.5 text-xs text-error">{{ $message }}</p>
                             @enderror
+                            <p data-field-error="current_password" class="mt-1.5 text-xs text-error hidden" role="alert"></p>
                         </div>
 
                         <div>
@@ -238,10 +268,11 @@
                                 id="password"
                                 name="password"
                                 type="password"
+                                data-label="nova senha"
                                 required
                                 autocomplete="new-password"
                                 data-password-input
-                                @if ($errors->updatePassword->has('password')) data-server-error="true" aria-invalid="true" @endif
+                                @error('password', 'updatePassword') aria-invalid="true" @enderror
                                 @class([
                                     'w-full min-h-[44px] bg-surface-container-lowest border rounded-lg px-4 py-2.5 text-base text-on-surface focus:outline-none focus:ring-1 transition-colors',
                                     'border-error focus:border-error focus:ring-error' => $errors->updatePassword->has('password'),
@@ -249,9 +280,9 @@
                                 ])
                             />
                             @error('password', 'updatePassword')
-                                <p class="mt-1.5 text-xs text-error">{{ $message }}</p>
+                                <p data-server-error-for="password" class="mt-1.5 text-xs text-error">{{ $message }}</p>
                             @enderror
-                            <p data-password-client-error class="mt-1.5 text-xs text-error hidden" role="alert"></p>
+                            <p data-field-error="password" class="mt-1.5 text-xs text-error hidden" role="alert"></p>
                             <x-password-requirements />
                         </div>
 
@@ -263,6 +294,7 @@
                                 id="password_confirmation"
                                 name="password_confirmation"
                                 type="password"
+                                data-label="confirmação de senha"
                                 required
                                 autocomplete="new-password"
                                 data-password-confirm
@@ -274,9 +306,9 @@
                                 ])
                             />
                             @error('password_confirmation', 'updatePassword')
-                                <p class="mt-1.5 text-xs text-error">{{ $message }}</p>
+                                <p data-server-error-for="password_confirmation" class="mt-1.5 text-xs text-error">{{ $message }}</p>
                             @enderror
-                            <p data-password-confirm-error class="mt-1.5 text-xs text-error hidden" role="alert"></p>
+                            <p data-field-error="password_confirmation" class="mt-1.5 text-xs text-error hidden" role="alert"></p>
                             <p data-password-confirm-success class="mt-1.5 text-xs text-emerald-700 hidden">As senhas conferem.</p>
                         </div>
 

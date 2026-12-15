@@ -1,10 +1,19 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const forms = document.querySelectorAll('form[data-password-validation]');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 
     const defaultBorderClasses = ['border-outline-variant', 'focus:border-primary', 'focus:ring-primary'];
     const errorBorderClasses = ['border-error', 'focus:border-error', 'focus:ring-error'];
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    const setFieldErrorState = (input, isError) => {
+    const passwordChecks = {
+        length: (value) => value.length >= 8,
+        upper: (value) => /[A-Z]/.test(value),
+        lower: (value) => /[a-z]/.test(value),
+        number: (value) => /[0-9]/.test(value),
+        symbol: (value) => /[^A-Za-z0-9]/.test(value),
+    };
+
+    const setInputBorderError = (input, isError) => {
         if (!input) {
             return;
         }
@@ -20,30 +29,85 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    const passwordChecks = {
-        length: (value) => value.length >= 8,
-        upper: (value) => /[A-Z]/.test(value),
-        lower: (value) => /[a-z]/.test(value),
-        number: (value) => /[0-9]/.test(value),
-        symbol: (value) => /[^A-Za-z0-9]/.test(value),
+    const getFieldLabel = (form, input) => {
+        if (input.dataset.label) {
+            return input.dataset.label;
+        }
+
+        if (input.id) {
+            const label = form.querySelector(`label[for="${CSS.escape(input.id)}"]`);
+            if (label) {
+                return label.textContent.trim().toLowerCase();
+            }
+        }
+
+        return input.name.replaceAll('_', ' ');
     };
 
+    const findErrorElement = (form, fieldName) => {
+        return form.querySelector(`[data-field-error="${CSS.escape(fieldName)}"]`);
+    };
+
+    const showFieldError = (form, input, message) => {
+        setInputBorderError(input, true);
+
+        const serverMsg = form.querySelector(`[data-server-error-for="${CSS.escape(input.name)}"]`);
+        if (serverMsg) {
+            serverMsg.classList.add('hidden');
+        }
+
+        const errorEl = findErrorElement(form, input.name);
+        if (errorEl) {
+            errorEl.textContent = message;
+            errorEl.classList.remove('hidden');
+        }
+    };
+
+    const clearFieldError = (form, input) => {
+        setInputBorderError(input, false);
+
+        const serverMsg = form.querySelector(`[data-server-error-for="${CSS.escape(input.name)}"]`);
+        if (serverMsg) {
+            serverMsg.classList.add('hidden');
+        }
+
+        const errorEl = findErrorElement(form, input.name);
+        if (errorEl) {
+            errorEl.textContent = '';
+            errorEl.classList.add('hidden');
+        }
+    };
+
+    const forms = document.querySelectorAll('form[data-ajax-form]');
+
     forms.forEach((form) => {
+        const hasPasswordValidation = form.hasAttribute('data-password-validation');
         const passwordInput = form.querySelector('[data-password-input]');
         const confirmInput = form.querySelector('[data-password-confirm]');
-        const passwordErrorEl = form.querySelector('[data-password-client-error]');
-        const confirmErrorEl = form.querySelector('[data-password-confirm-error]');
         const confirmSuccessEl = form.querySelector('[data-password-confirm-success]');
         const ruleElements = form.querySelectorAll('[data-password-rule]');
-
-        if (!passwordInput || !confirmInput) {
-            return;
-        }
+        const statusBanner = form.querySelector('[data-form-status]');
+        const generalErrorBanner = form.querySelector('[data-form-general-error]');
 
         let passwordTouched = false;
         let confirmTouched = false;
 
-        const evaluatePassword = (showErrorIfEmpty = false) => {
+        const hideBanners = () => {
+            if (statusBanner) {
+                statusBanner.textContent = '';
+                statusBanner.classList.add('hidden');
+            }
+            if (generalErrorBanner) {
+                generalErrorBanner.textContent = '';
+                generalErrorBanner.classList.add('hidden');
+            }
+        };
+
+        const evaluatePasswordRules = (showErrorOnEmpty = false) => {
+            if (!hasPasswordValidation || !passwordInput) {
+                return true;
+            }
+
             const value = passwordInput.value;
             let allPassed = true;
 
@@ -72,123 +136,271 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
 
-            const shouldShowError = (passwordTouched && value.length > 0 && !allPassed)
-                || (showErrorIfEmpty && !allPassed);
-
-            if (shouldShowError) {
-                setFieldErrorState(passwordInput, true);
-                if (passwordErrorEl) {
-                    passwordErrorEl.textContent = 'A senha deve ter no mínimo 8 caracteres, com maiúscula, minúscula, número e caractere especial.';
-                    passwordErrorEl.classList.remove('hidden');
+            if (value.length === 0) {
+                if (showErrorOnEmpty) {
+                    showFieldError(form, passwordInput, `O campo ${getFieldLabel(form, passwordInput)} é obrigatório.`);
+                } else {
+                    clearFieldError(form, passwordInput);
                 }
-            } else {
-                if (!passwordInput.dataset.serverError || value.length > 0) {
-                    setFieldErrorState(passwordInput, false);
-                }
-                if (passwordErrorEl) {
-                    passwordErrorEl.textContent = '';
-                    passwordErrorEl.classList.add('hidden');
-                }
+                return false;
             }
 
-            return allPassed;
+            if (!allPassed) {
+                const errorEl = findErrorElement(form, passwordInput.name);
+                if (errorEl) {
+                    errorEl.textContent = '';
+                    errorEl.classList.add('hidden');
+                }
+
+                if (passwordTouched || showErrorOnEmpty) {
+                    setInputBorderError(passwordInput, true);
+                }
+                return false;
+            }
+
+            clearFieldError(form, passwordInput);
+            return true;
         };
 
-        const evaluateConfirmation = (showErrorIfEmpty = false) => {
+        const evaluatePasswordConfirmation = (showErrorOnEmpty = false) => {
+            if (!hasPasswordValidation || !passwordInput || !confirmInput) {
+                return true;
+            }
+
             const passwordValue = passwordInput.value;
             const confirmValue = confirmInput.value;
 
             if (confirmValue.length === 0) {
-                if (showErrorIfEmpty) {
-                    setFieldErrorState(confirmInput, true);
-                    if (confirmErrorEl) {
-                        confirmErrorEl.textContent = 'Confirme sua senha.';
-                        confirmErrorEl.classList.remove('hidden');
-                    }
+                if (confirmSuccessEl) {
+                    confirmSuccessEl.classList.add('hidden');
+                }
+                if (showErrorOnEmpty) {
+                    showFieldError(form, confirmInput, 'Confirme sua senha.');
                 } else {
-                    setFieldErrorState(confirmInput, false);
-                    if (confirmErrorEl) {
-                        confirmErrorEl.textContent = '';
-                        confirmErrorEl.classList.add('hidden');
-                    }
-                }
-                if (confirmSuccessEl) {
-                    confirmSuccessEl.classList.add('hidden');
+                    clearFieldError(form, confirmInput);
                 }
                 return false;
             }
 
-            const matches = passwordValue === confirmValue;
-
-            if (!matches) {
-                setFieldErrorState(confirmInput, true);
-                if (confirmErrorEl) {
-                    confirmErrorEl.textContent = 'As senhas não conferem.';
-                    confirmErrorEl.classList.remove('hidden');
-                }
+            if (passwordValue !== confirmValue) {
                 if (confirmSuccessEl) {
                     confirmSuccessEl.classList.add('hidden');
                 }
+                showFieldError(form, confirmInput, 'As senhas não conferem.');
                 return false;
             }
 
-            setFieldErrorState(confirmInput, false);
-            if (confirmErrorEl) {
-                confirmErrorEl.textContent = '';
-                confirmErrorEl.classList.add('hidden');
-            }
+            clearFieldError(form, confirmInput);
             if (confirmSuccessEl) {
                 confirmSuccessEl.classList.remove('hidden');
             }
             return true;
         };
 
-        passwordInput.addEventListener('input', () => {
-            evaluatePassword(false);
-            if (confirmTouched || confirmInput.value.length > 0) {
-                evaluateConfirmation(false);
+        const validateSingleInput = (input, isSubmitting = false) => {
+            if (hasPasswordValidation && input === passwordInput) {
+                return evaluatePasswordRules(isSubmitting);
             }
-        });
 
-        passwordInput.addEventListener('blur', () => {
-            passwordTouched = true;
-            evaluatePassword(false);
-        });
+            if (hasPasswordValidation && input === confirmInput) {
+                return evaluatePasswordConfirmation(isSubmitting);
+            }
 
-        confirmInput.addEventListener('input', () => {
-            confirmTouched = true;
-            evaluateConfirmation(false);
-        });
+            const value = input.value.trim();
+            const label = getFieldLabel(form, input);
 
-        confirmInput.addEventListener('blur', () => {
-            confirmTouched = true;
-            evaluateConfirmation(false);
-        });
+            if (input.hasAttribute('required') && value === '') {
+                showFieldError(form, input, `O campo ${label} é obrigatório.`);
+                return false;
+            }
 
-        form.addEventListener('submit', (event) => {
-            const otherRequiredInputs = Array.from(
-                form.querySelectorAll('input[required]:not([data-password-input]):not([data-password-confirm])')
-            );
-            const hasOtherEmptyRequired = otherRequiredInputs.some((input) => input.value.trim() === '');
+            if (input.type === 'email' && value !== '' && !emailRegex.test(value)) {
+                showFieldError(form, input, 'Informe um endereço de e-mail válido.');
+                return false;
+            }
 
-            // Se faltam outros campos obrigatórios (ex.: Nome ou E-mail), deixa o Laravel
-            // validar todos os campos de uma vez e exibir borda vermelha + erro abaixo de cada um.
-            if (hasOtherEmptyRequired) {
+            const maxLength = input.getAttribute('maxlength');
+            if (maxLength && value.length > Number(maxLength)) {
+                showFieldError(form, input, `O campo ${label} não pode ter mais de ${maxLength} caracteres.`);
+                return false;
+            }
+
+            clearFieldError(form, input);
+            return true;
+        };
+
+        const fields = Array.from(
+            form.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]), textarea, select')
+        );
+
+        fields.forEach((input) => {
+            if (hasPasswordValidation && input === passwordInput) {
+                input.addEventListener('input', () => {
+                    evaluatePasswordRules(false);
+                    if (confirmTouched || (confirmInput && confirmInput.value.length > 0)) {
+                        evaluatePasswordConfirmation(false);
+                    }
+                });
+                input.addEventListener('blur', () => {
+                    passwordTouched = true;
+                    evaluatePasswordRules(false);
+                });
                 return;
             }
 
+            if (hasPasswordValidation && input === confirmInput) {
+                input.addEventListener('input', () => {
+                    confirmTouched = true;
+                    evaluatePasswordConfirmation(false);
+                });
+                input.addEventListener('blur', () => {
+                    confirmTouched = true;
+                    evaluatePasswordConfirmation(false);
+                });
+                return;
+            }
+
+            input.addEventListener('input', () => {
+                if (input.getAttribute('aria-invalid') === 'true') {
+                    validateSingleInput(input, true);
+                }
+            });
+        });
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            hideBanners();
+
             passwordTouched = true;
             confirmTouched = true;
 
-            const isPasswordValid = evaluatePassword(true);
-            const isConfirmValid = evaluateConfirmation(true);
+            let firstInvalidField = null;
 
-            if (!isPasswordValid || !isConfirmValid) {
-                event.preventDefault();
-                if (!isPasswordValid) {
-                    passwordInput.focus();
-                } else {
-                    confirmInput.focus();
+            fields.forEach((input) => {
+                const isValid = validateSingleInput(input, true);
+                if (!isValid && !firstInvalidField) {
+                    firstInvalidField = input;
+                }
+            });
+
+            if (firstInvalidField) {
+                firstInvalidField.focus();
+                return;
+            }
+
+            const submitButton = form.querySelector('button[type="submit"]');
+            if (submitButton) {
+                submitButton.disabled = true;
+                submitButton.classList.add('opacity-70', 'cursor-wait');
+            }
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: new FormData(form),
+                    credentials: 'same-origin',
+                });
+
+                const contentType = response.headers.get('content-type') || '';
+                const payload = contentType.includes('application/json') ? await response.json() : null;
+
+                if (response.status === 422 && payload?.errors) {
+                    let firstServerInvalid = null;
+
+                    Object.entries(payload.errors).forEach(([fieldName, messages]) => {
+                        const message = Array.isArray(messages) ? messages[0] : String(messages);
+                        const targetInput = form.querySelector(`[name="${CSS.escape(fieldName)}"]`);
+
+                        if (targetInput) {
+                            showFieldError(form, targetInput, message);
+                            if (!firstServerInvalid) {
+                                firstServerInvalid = targetInput;
+                            }
+                        } else if (generalErrorBanner) {
+                            generalErrorBanner.textContent = message;
+                            generalErrorBanner.classList.remove('hidden');
+                        }
+                    });
+
+                    if (firstServerInvalid) {
+                        firstServerInvalid.focus();
+                    }
+                    return;
+                }
+
+                if (response.status === 429) {
+                    const throttleMsg = payload?.message || 'Muitas tentativas. Aguarde alguns instantes e tente novamente.';
+                    const firstInput = fields[0];
+                    if (firstInput) {
+                        showFieldError(form, firstInput, throttleMsg);
+                        firstInput.focus();
+                    } else if (generalErrorBanner) {
+                        generalErrorBanner.textContent = throttleMsg;
+                        generalErrorBanner.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                if (response.status === 419) {
+                    if (generalErrorBanner) {
+                        generalErrorBanner.textContent = 'Sua sessão expirou. Recarregue a página e tente novamente.';
+                        generalErrorBanner.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                if (response.ok) {
+                    if (payload?.redirect) {
+                        window.location.href = payload.redirect;
+                        return;
+                    }
+
+                    if (form.dataset.successRedirect) {
+                        window.location.href = form.dataset.successRedirect;
+                        return;
+                    }
+
+                    if (response.redirected && response.url) {
+                        window.location.href = response.url;
+                        return;
+                    }
+
+                    if (statusBanner) {
+                        statusBanner.textContent = payload?.message || form.dataset.successMessage || 'Alterações salvas com sucesso!';
+                        statusBanner.classList.remove('hidden');
+                    }
+
+                    if (form.hasAttribute('data-reset-on-success')) {
+                        form.reset();
+                        passwordTouched = false;
+                        confirmTouched = false;
+                        evaluatePasswordRules(false);
+                        if (confirmSuccessEl) {
+                            confirmSuccessEl.classList.add('hidden');
+                        }
+                    }
+
+                    return;
+                }
+
+                if (generalErrorBanner) {
+                    generalErrorBanner.textContent = payload?.message || 'Ocorreu um erro inesperado. Tente novamente.';
+                    generalErrorBanner.classList.remove('hidden');
+                }
+            } catch {
+                if (generalErrorBanner) {
+                    generalErrorBanner.textContent = 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+                    generalErrorBanner.classList.remove('hidden');
+                }
+            } finally {
+                if (submitButton) {
+                    submitButton.disabled = false;
+                    submitButton.classList.remove('opacity-70', 'cursor-wait');
                 }
             }
         });

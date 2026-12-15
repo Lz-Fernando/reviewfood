@@ -8,8 +8,19 @@
         </p>
     </div>
 
-    <form class="w-full flex flex-col gap-4" method="POST" action="{{ route('password.email') }}" novalidate autocomplete="off">
+    <form
+        class="w-full flex flex-col gap-4"
+        method="POST"
+        action="{{ route('password.email') }}"
+        novalidate
+        autocomplete="off"
+        data-ajax-form
+        data-success-message="Enviamos o link de redefinição de senha para o seu e-mail."
+    >
         @csrf
+
+        <div data-form-status role="status" class="hidden rounded-lg bg-secondary-container border border-outline-variant/60 px-4 py-3 text-sm text-on-surface text-left"></div>
+        <div data-form-general-error role="alert" class="hidden rounded-lg bg-error-container border border-error/30 px-4 py-3 text-xs text-on-error-container text-left"></div>
 
         <div class="w-full text-left">
             <label class="block text-xs font-medium text-on-surface-variant mb-1.5" for="email">
@@ -19,6 +30,7 @@
                 id="email"
                 name="email"
                 type="email"
+                data-label="e-mail"
                 value="{{ old('email') }}"
                 required
                 autofocus
@@ -32,8 +44,9 @@
                 ])
             />
             @error('email')
-                <p class="mt-1.5 text-xs text-error">{{ $message }}</p>
+                <p data-server-error-for="email" class="mt-1.5 text-xs text-error">{{ $message }}</p>
             @enderror
+            <p data-field-error="email" class="mt-1.5 text-xs text-error hidden" role="alert"></p>
         </div>
 
         <button

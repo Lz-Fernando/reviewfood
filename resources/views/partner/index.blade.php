@@ -62,14 +62,22 @@
                     Informe o e-mail do seu(sua) parceiro(a). Enviaremos um link seguro válido por 7 dias para formar o grupo compartilhado.
                 </p>
 
-                <form method="POST" action="{{ route('partner.invitations.store') }}" class="flex flex-col sm:flex-row gap-3" novalidate autocomplete="off">
+                <form
+                    method="POST"
+                    action="{{ route('partner.invitations.store') }}"
+                    class="flex flex-col sm:flex-row gap-3 items-start"
+                    novalidate
+                    autocomplete="off"
+                    data-ajax-form
+                >
                     @csrf
-                    <div class="flex-1">
+                    <div class="w-full flex-1">
                         <label for="email" class="sr-only">E-mail do(a) parceiro(a)</label>
                         <input
                             id="email"
                             name="email"
                             type="email"
+                            data-label="e-mail"
                             value="{{ old('email') }}"
                             required
                             autocomplete="off"
@@ -82,13 +90,14 @@
                             ])
                         />
                         @error('email')
-                            <p class="mt-1.5 text-xs text-error">{{ $message }}</p>
+                            <p data-server-error-for="email" class="mt-1.5 text-xs text-error">{{ $message }}</p>
                         @enderror
+                        <p data-field-error="email" class="mt-1.5 text-xs text-error hidden" role="alert"></p>
                     </div>
 
                     <button
                         type="submit"
-                        class="min-h-[44px] px-6 py-2.5 bg-primary text-on-primary text-sm font-semibold rounded-lg hover:bg-primary-container transition-colors shrink-0 cursor-pointer"
+                        class="w-full sm:w-auto min-h-[44px] px-6 py-2.5 bg-primary text-on-primary text-sm font-semibold rounded-lg hover:bg-primary-container transition-colors shrink-0 cursor-pointer"
                     >
                         Enviar convite
                     </button>

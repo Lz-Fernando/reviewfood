@@ -138,6 +138,29 @@ class AuthTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_ajax_login_returns_portuguese_validation_errors_without_redirect(): void
+    {
+        $this->postJson('/login', [
+            'email' => '',
+            'password' => '',
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.email.0', 'O campo e-mail é obrigatório.')
+            ->assertJsonPath('errors.password.0', 'O campo senha é obrigatório.');
+
+        User::factory()->create([
+            'email' => 'joao@example.com',
+            'password' => 'Password123!',
+        ]);
+
+        $this->postJson('/login', [
+            'email' => 'joao@example.com',
+            'password' => 'WrongPass123!',
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.email.0', 'E-mail ou senha inválidos.');
+    }
+
     public function test_user_can_verify_email_with_signed_url(): void
     {
         $user = User::factory()->unverified()->create();

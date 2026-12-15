@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
+use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\RegisterResponse;
 use Laravel\Fortify\Fortify;
@@ -23,12 +24,24 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->instance(LoginResponse::class, new class implements LoginResponse
+        {
+            public function toResponse($request)
+            {
+                $redirectUrl = redirect()->intended(Fortify::redirects('login'))->getTargetUrl();
+
+                return $request->wantsJson()
+                    ? response()->json(['two_factor' => false, 'redirect' => $redirectUrl])
+                    : redirect()->to($redirectUrl);
+            }
+        });
+
         $this->app->instance(RegisterResponse::class, new class implements RegisterResponse
         {
             public function toResponse($request)
             {
                 return $request->wantsJson()
-                    ? response()->json([], 201)
+                    ? response()->json(['redirect' => route('verification.notice')], 201)
                     : redirect()->route('verification.notice');
             }
         });

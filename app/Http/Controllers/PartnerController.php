@@ -8,6 +8,7 @@ use App\Http\Requests\GroupInvitation\StoreGroupInvitationRequest;
 use App\Mail\GroupInvitationMail;
 use App\Models\GroupInvitation;
 use App\Services\GroupService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -58,7 +59,7 @@ class PartnerController extends Controller
         ]);
     }
 
-    public function storeInvitation(StoreGroupInvitationRequest $request): RedirectResponse
+    public function storeInvitation(StoreGroupInvitationRequest $request): RedirectResponse|JsonResponse
     {
         $group = $request->user()->activeGroup();
 
@@ -75,8 +76,21 @@ class PartnerController extends Controller
                 new GroupInvitationMail($result['invitation'], $result['token'], $request->user())
             );
 
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Convite enviado com sucesso!',
+                    'redirect' => route('partner.index'),
+                ], 201);
+            }
+
             return redirect()->route('partner.index')->with('status', 'Convite enviado com sucesso!');
         } catch (\DomainException $e) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'errors' => ['email' => [$e->getMessage()]],
+                ], 422);
+            }
+
             return back()->withErrors(['email' => $e->getMessage()])->withInput();
         }
     }
