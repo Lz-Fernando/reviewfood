@@ -2,11 +2,8 @@
 
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\PartnerController;
+use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
-
-Route::get('/', function () {
-    return view('welcome');
-});
 
 Route::middleware('guest')->group(function () {
     Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
@@ -14,10 +11,17 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::view('/', 'home')->name('home');
+
+    Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');
+
+    Route::get('/profile/partner', [PartnerController::class, 'index'])->name('partner.index');
     Route::post('/profile/partner/invitations', [PartnerController::class, 'storeInvitation'])->name('partner.invitations.store');
+    Route::post('/profile/partner/invitations/{invitation}/accept', [PartnerController::class, 'acceptById'])->name('partner.invitations.accept');
+    Route::post('/profile/partner/invitations/{invitation}/decline', [PartnerController::class, 'declineById'])->name('partner.invitations.decline');
+    Route::post('/profile/partner/unlink', [PartnerController::class, 'unlink'])->name('partner.unlink');
+
+    Route::get('/invitations/{token}', [PartnerController::class, 'show'])->name('invitations.show');
     Route::post('/invitations/{token}/accept', [PartnerController::class, 'acceptInvitation'])->name('invitations.accept');
     Route::post('/invitations/{token}/decline', [PartnerController::class, 'declineInvitation'])->name('invitations.decline');
-    Route::post('/profile/partner/unlink', [PartnerController::class, 'unlink'])->name('partner.unlink');
-    Route::get('/profile/partner', [PartnerController::class, 'index'])->name('partner.index');
-    Route::get('/invitations/{token}', [PartnerController::class, 'show'])->name('invitations.show');
 });

@@ -24,7 +24,6 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
 
         Validator::make($input, [
             'name' => ['required', 'string', 'max:120'],
-
             'email' => [
                 'required',
                 'string',
@@ -34,7 +33,7 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
             ],
         ])->validateWithBag('updateProfileInformation');
 
-        if ($input['email'] !== $user->email &&
+        if ($input['email'] !== mb_strtolower(trim($user->email)) &&
             $user instanceof MustVerifyEmail) {
             $this->updateVerifiedUser($user, $input);
         } else {

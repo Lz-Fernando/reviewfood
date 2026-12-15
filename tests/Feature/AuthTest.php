@@ -26,7 +26,7 @@ class AuthTest extends TestCase
             'password_confirmation' => 'Password123!',
         ]);
 
-        $response->assertRedirect('/');
+        $response->assertRedirect(route('verification.notice'));
 
         $user = User::query()->where('email', 'joao@example.com')->first();
 
@@ -78,6 +78,29 @@ class AuthTest extends TestCase
         $this->assertDatabaseCount('users', 0);
     }
 
+    public function test_registration_enforces_strong_password_policy(): void
+    {
+        $weakPasswords = [
+            'Ab1!abc',       // menos de 8 caracteres
+            'password123!',  // sem maiúscula
+            'PASSWORD123!',  // sem minúscula
+            'Password!!!',   // sem número
+            'Password123',   // sem caractere especial
+        ];
+
+        foreach ($weakPasswords as $weakPassword) {
+            $this->post('/register', [
+                'name' => 'João Silva',
+                'email' => 'joao@example.com',
+                'password' => $weakPassword,
+                'password_confirmation' => $weakPassword,
+            ])->assertSessionHasErrors('password');
+        }
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+    }
+
     public function test_user_can_login_with_uppercase_email_and_logout(): void
     {
         $user = User::factory()->create([
@@ -95,7 +118,7 @@ class AuthTest extends TestCase
 
         $logoutResponse = $this->post('/logout');
 
-        $logoutResponse->assertRedirect('/');
+        $logoutResponse->assertRedirect(route('login'));
         $this->assertGuest();
     }
 
