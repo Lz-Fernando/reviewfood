@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\HealthCheckController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\PastHistoryController;
@@ -16,6 +17,8 @@ use App\Http\Controllers\VisitItemController;
 use App\Http\Controllers\VisitPhotoController;
 use App\Http\Controllers\VisitTagController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/health/db', [HealthCheckController::class, 'database'])->name('health.db');
 
 Route::middleware('guest')->group(function () {
     Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
@@ -52,6 +55,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('media.signed');
 
     Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');
+    Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->name('profile.avatar.update');
+    Route::delete('/profile/avatar', [ProfileController::class, 'destroyAvatar'])->name('profile.avatar.destroy');
     Route::get('/profile/archived', [RestaurantArchiveController::class, 'index'])->name('restaurants.archived');
     Route::get('/profile/history', [PastHistoryController::class, 'index'])->name('profile.history.index');
     Route::get('/profile/history/{visit}', [PastHistoryController::class, 'show'])->name('profile.history.show');

@@ -50,5 +50,6 @@ return [
         'service' => 'atendimento',
         'value_for_money' => 'custo-benefício',
         'comment' => 'comentário',
+        'avatar' => 'foto de perfil',
     ],
 ];

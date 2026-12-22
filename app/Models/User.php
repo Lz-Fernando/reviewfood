@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\GroupMemberStatus;
 use App\Enums\GroupStatus;
+use App\Services\StorageService;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -64,5 +65,23 @@ class User extends Authenticatable implements MustVerifyEmail
     public function activeGroup(): ?Group
     {
         return $this->groups()->wherePivot('status', GroupMemberStatus::ACTIVE)->where('groups.status', GroupStatus::ACTIVE)->first();
+    }
+
+    public function hasAvatar(): bool
+    {
+        return $this->avatar_disk !== null && $this->avatar_path !== null;
+    }
+
+    public function avatarUrl(int $ttlMinutes = 15): ?string
+    {
+        if (! $this->hasAvatar()) {
+            return null;
+        }
+
+        return app(StorageService::class)->temporaryUrl(
+            $this->avatar_disk,
+            $this->avatar_path,
+            $ttlMinutes
+        );
     }
 }

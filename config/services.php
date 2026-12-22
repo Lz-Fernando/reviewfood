@@ -39,4 +39,8 @@ return [
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI', '/auth/google/callback'),
     ],
+
+    'health_check' => [
+        'token' => env('HEALTH_CHECK_TOKEN'),
+    ],
 ];

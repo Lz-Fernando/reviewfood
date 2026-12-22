@@ -1,0 +1,52 @@
+name: Supabase Free Keep-Alive
+
+on:
+  schedule:
+    # Executa a cada 3 dias às 12:00 UTC para impedir a pausa automática de 7 dias do Supabase Free (Seção 12.2 / R-03)
+    - cron: '0 12 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    name: Ping Supabase PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Run minimal database query via psql or health endpoint
+        env:
+          SUPABASE_KEEPALIVE_DB_URL: ${{ secrets.SUPABASE_KEEPALIVE_DB_URL }}
+          APP_HEALTH_CHECK_URL: ${{ secrets.APP_HEALTH_CHECK_URL }}
+          HEALTH_CHECK_TOKEN: ${{ secrets.HEALTH_CHECK_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          EXECUTED=0
+
+          if [ -n "${SUPABASE_KEEPALIVE_DB_URL:-}" ]; then
+            echo "Executing direct PostgreSQL keep-alive query (SELECT 1)..."
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+            psql "${SUPABASE_KEEPALIVE_DB_URL}" -v ON_ERROR_STOP=1 -c "SELECT 1 AS keepalive_ok;"
+            EXECUTED=1
+          fi
+
+          if [ -n "${APP_HEALTH_CHECK_URL:-}" ] && [ -n "${HEALTH_CHECK_TOKEN:-}" ]; then
+            echo "Probing authenticated application /health/db endpoint..."
+            curl --fail --silent --show-error \
+              --max-time 60 \
+              --retry 2 \
+              --retry-delay 10 \
+              -H "Accept: application/json" \
+              -H "X-Health-Token: ${HEALTH_CHECK_TOKEN}" \
+              "${APP_HEALTH_CHECK_URL}"
+            echo ""
+            EXECUTED=1
+          fi
+
+          if [ "${EXECUTED}" -eq 0 ]; then
+            echo "::error::Configure SUPABASE_KEEPALIVE_DB_URL (recomendado) ou o par APP_HEALTH_CHECK_URL + HEALTH_CHECK_TOKEN nos Secrets do repositório GitHub."
+            exit 1
+          fi
+
+          echo "Supabase keep-alive completed successfully."
