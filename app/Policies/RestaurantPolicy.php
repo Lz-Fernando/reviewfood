@@ -59,6 +59,11 @@ class RestaurantPolicy
         return $this->isActiveMemberOfRestaurantGroup($user, $restaurant);
     }
 
+    public function setPreference(User $user, Restaurant $restaurant): bool
+    {
+        return $this->isActiveMemberOfRestaurantGroup($user, $restaurant);
+    }
+
     private function isActiveMemberOfRestaurantGroup(User $user, Restaurant $restaurant): bool
     {
         $group = $restaurant->group;

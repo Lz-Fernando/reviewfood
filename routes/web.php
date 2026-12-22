@@ -7,6 +7,7 @@ use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RestaurantArchiveController;
 use App\Http\Controllers\RestaurantController;
+use App\Http\Controllers\RestaurantPreferenceController;
 use App\Http\Controllers\TagController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,10 +18,13 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/', [RestaurantController::class, 'toVisit'])->name('home');
+    Route::get('/visited', [RestaurantController::class, 'visited'])->name('restaurants.visited');
+    Route::get('/favorites', [RestaurantController::class, 'favorites'])->name('restaurants.favorites');
 
     Route::resource('restaurants', RestaurantController::class)->except(['index']);
     Route::post('/restaurants/{restaurant}/archive', [RestaurantArchiveController::class, 'archive'])->name('restaurants.archive');
     Route::post('/restaurants/{restaurant}/restore', [RestaurantArchiveController::class, 'restore'])->name('restaurants.restore');
+    Route::put('/restaurants/{restaurant}/preference', [RestaurantPreferenceController::class, 'update'])->name('restaurants.preference.update');
 
     Route::get('/media/{disk}/{path}', [MediaController::class, 'show'])
         ->where('path', '.*')

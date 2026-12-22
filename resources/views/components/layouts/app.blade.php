@@ -49,13 +49,13 @@
 
             <!-- Desktop Navigation -->
             <nav aria-label="Navegação principal" class="hidden md:flex items-center gap-6 text-sm font-medium">
-                <a href="{{ url('/') }}" class="{{ $activeTab === 'home' ? 'text-primary font-semibold' : 'text-secondary hover:text-primary' }} transition-colors">
+                <a href="{{ route('home') }}" class="{{ $activeTab === 'home' ? 'text-primary font-semibold' : 'text-secondary hover:text-primary' }} transition-colors">
                     Quero conhecer
                 </a>
-                <a href="{{ url('/') }}" class="text-secondary/60 cursor-not-allowed" title="Disponível na Fase 2">
+                <a href="{{ route('restaurants.visited') }}" class="{{ $activeTab === 'visited' ? 'text-primary font-semibold' : 'text-secondary hover:text-primary' }} transition-colors">
                     Visitados
                 </a>
-                <a href="{{ url('/') }}" class="text-secondary/60 cursor-not-allowed" title="Disponível na Fase 2">
+                <a href="{{ route('restaurants.favorites') }}" class="{{ $activeTab === 'favorites' ? 'text-primary font-semibold' : 'text-secondary hover:text-primary' }} transition-colors">
                     Favoritos
                 </a>
                 <a href="{{ route('profile.index') }}" class="{{ $activeTab === 'profile' ? 'text-primary font-semibold' : 'text-secondary hover:text-primary' }} transition-colors">
@@ -92,13 +92,13 @@
     <!-- Mobile Bottom Navigation Bar (RF-NAV-002 / RF-NAV-003) -->
     <nav aria-label="Navegação mobile" class="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant/30 bottom-nav-shadow rounded-t-2xl px-2 py-2">
         <div class="grid grid-cols-5 items-center text-center">
-            <a href="{{ url('/') }}" class="min-h-[44px] flex flex-col items-center justify-center {{ $activeTab === 'home' ? 'text-primary font-semibold' : 'text-secondary' }}">
+            <a href="{{ route('home') }}" class="min-h-[44px] flex flex-col items-center justify-center {{ $activeTab === 'home' ? 'text-primary font-semibold' : 'text-secondary' }}">
                 <span class="material-symbols-outlined text-[22px]" @if ($activeTab === 'home') style="font-variation-settings: 'FILL' 1;" @endif>explore</span>
                 <span class="text-[11px] mt-0.5 leading-tight">Conhecer</span>
             </a>
 
-            <a href="{{ url('/') }}" class="min-h-[44px] flex flex-col items-center justify-center text-secondary/60" title="Disponível na Fase 2">
-                <span class="material-symbols-outlined text-[22px]">restaurant</span>
+            <a href="{{ route('restaurants.visited') }}" class="min-h-[44px] flex flex-col items-center justify-center {{ $activeTab === 'visited' ? 'text-primary font-semibold' : 'text-secondary' }}">
+                <span class="material-symbols-outlined text-[22px]" @if ($activeTab === 'visited') style="font-variation-settings: 'FILL' 1;" @endif>restaurant</span>
                 <span class="text-[11px] mt-0.5 leading-tight">Visitados</span>
             </a>
 
@@ -109,8 +109,8 @@
                 <span class="text-[11px] {{ $activeTab === 'create' ? 'text-primary font-semibold' : 'text-secondary' }} mt-1 leading-tight">Novo</span>
             </div>
 
-            <a href="{{ url('/') }}" class="min-h-[44px] flex flex-col items-center justify-center text-secondary/60" title="Disponível na Fase 2">
-                <span class="material-symbols-outlined text-[22px]">favorite</span>
+            <a href="{{ route('restaurants.favorites') }}" class="min-h-[44px] flex flex-col items-center justify-center {{ $activeTab === 'favorites' ? 'text-primary font-semibold' : 'text-secondary' }}">
+                <span class="material-symbols-outlined text-[22px]" @if ($activeTab === 'favorites') style="font-variation-settings: 'FILL' 1;" @endif>favorite</span>
                 <span class="text-[11px] mt-0.5 leading-tight">Favoritos</span>
             </a>
 

@@ -986,4 +986,87 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+
+    // Preferências individuais sem reload (Favorito / Não voltaria — RN-011)
+    document.querySelectorAll('[data-preference-group]').forEach((groupEl) => {
+        const endpoint = groupEl.dataset.preferenceUrl;
+        const favBtn = groupEl.querySelector('[data-preference-toggle="favorite"]');
+        const noReturnBtn = groupEl.querySelector('[data-preference-toggle="would_not_return"]');
+
+        if (!endpoint || !favBtn || !noReturnBtn) {
+            return;
+        }
+
+        const applyPreferenceVisuals = (isFavorite, isWouldNotReturn) => {
+            favBtn.setAttribute('aria-pressed', isFavorite ? 'true' : 'false');
+            favBtn.classList.toggle('bg-primary-fixed', isFavorite);
+            favBtn.classList.toggle('text-primary', isFavorite);
+            favBtn.classList.toggle('border-primary/40', isFavorite);
+            favBtn.classList.toggle('font-semibold', isFavorite);
+            favBtn.classList.toggle('bg-surface-container-lowest', !isFavorite);
+            favBtn.classList.toggle('text-on-surface-variant', !isFavorite);
+            favBtn.classList.toggle('border-outline-variant/70', !isFavorite);
+            favBtn.classList.toggle('hover:border-primary/50', !isFavorite);
+            favBtn.classList.toggle('hover:text-primary', !isFavorite);
+            favBtn.classList.toggle('font-medium', !isFavorite);
+
+            const favIcon = favBtn.querySelector('[data-preference-icon]');
+            if (favIcon) {
+                favIcon.style.fontVariationSettings = `'FILL' ${isFavorite ? 1 : 0}`;
+            }
+
+            noReturnBtn.setAttribute('aria-pressed', isWouldNotReturn ? 'true' : 'false');
+            noReturnBtn.classList.toggle('bg-error-container', isWouldNotReturn);
+            noReturnBtn.classList.toggle('text-on-error-container', isWouldNotReturn);
+            noReturnBtn.classList.toggle('border-error/40', isWouldNotReturn);
+            noReturnBtn.classList.toggle('font-semibold', isWouldNotReturn);
+            noReturnBtn.classList.toggle('bg-surface-container-lowest', !isWouldNotReturn);
+            noReturnBtn.classList.toggle('text-on-surface-variant', !isWouldNotReturn);
+            noReturnBtn.classList.toggle('border-outline-variant/70', !isWouldNotReturn);
+            noReturnBtn.classList.toggle('hover:border-error/50', !isWouldNotReturn);
+            noReturnBtn.classList.toggle('hover:text-error', !isWouldNotReturn);
+            noReturnBtn.classList.toggle('font-medium', !isWouldNotReturn);
+
+            const noReturnIcon = noReturnBtn.querySelector('[data-preference-icon]');
+            if (noReturnIcon) {
+                noReturnIcon.style.fontVariationSettings = `'FILL' ${isWouldNotReturn ? 1 : 0}`;
+            }
+        };
+
+        let isUpdatingPreference = false;
+
+        [favBtn, noReturnBtn].forEach((button) => {
+            button.closest('form')?.addEventListener('submit', async (event) => {
+                event.preventDefault();
+
+                if (isUpdatingPreference) {
+                    return;
+                }
+
+                isUpdatingPreference = true;
+                const preference = button.dataset.preferenceToggle;
+
+                try {
+                    const response = await fetch(endpoint, {
+                        method: 'PUT',
+                        headers: {
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ preference }),
+                        credentials: 'same-origin',
+                    });
+
+                    if (response.ok) {
+                        const payload = await response.json();
+                        applyPreferenceVisuals(Boolean(payload.favorite), Boolean(payload.would_not_return));
+                    }
+                } finally {
+                    isUpdatingPreference = false;
+                }
+            });
+        });
+    });
 });

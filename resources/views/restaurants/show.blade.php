@@ -3,6 +3,8 @@
         $isVisited = $restaurant->status === \App\Enums\RestaurantStatus::VISITED;
         $isArchived = $restaurant->isArchived();
         $hasVisits = $indicators['visits_count'] > 0;
+        $isFavorite = (bool) ($userPreference?->favorite ?? false);
+        $isWouldNotReturn = (bool) ($userPreference?->would_not_return ?? false);
         $criteriaLabels = [
             'food' => 'Comida',
             'environment' => 'Ambiente',
@@ -179,7 +181,71 @@
         @endif
     </section>
 
-    <!-- Ação principal evidente: Registrar visita + Preferências pessoais -->
+    <!-- Preferências Individuais (Favorito / Não voltaria — RF-RES-005..007 / RN-011) -->
+    <section
+        data-preference-group
+        data-preference-url="{{ route('restaurants.preference.update', $restaurant) }}"
+        class="mb-6 bg-surface-container-lowest rounded-2xl border border-outline-variant/30 memory-card-shadow p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5"
+    >
+        <div>
+            <h2 class="text-sm font-semibold text-on-surface">
+                Minha preferência pessoal
+            </h2>
+            <p class="text-xs text-on-surface-variant mt-0.5">
+                Escolha individual — não altera a preferência do(a) parceiro(a).
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <form method="POST" action="{{ route('restaurants.preference.update', $restaurant) }}" class="inline">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="preference" value="favorite" />
+                <button
+                    type="submit"
+                    data-preference-toggle="favorite"
+                    aria-pressed="{{ $isFavorite ? 'true' : 'false' }}"
+                    @class([
+                        'min-h-[44px] px-4 py-2 rounded-xl border text-sm transition-colors inline-flex items-center gap-2 cursor-pointer',
+                        'bg-primary-fixed text-primary border-primary/40 font-semibold' => $isFavorite,
+                        'bg-surface-container-lowest text-on-surface-variant border-outline-variant/70 hover:border-primary/50 hover:text-primary font-medium' => ! $isFavorite,
+                    ])
+                >
+                    <span
+                        data-preference-icon
+                        class="material-symbols-outlined text-[20px]"
+                        style="font-variation-settings: 'FILL' {{ $isFavorite ? 1 : 0 }};"
+                    >favorite</span>
+                    <span>Favorito</span>
+                </button>
+            </form>
+
+            <form method="POST" action="{{ route('restaurants.preference.update', $restaurant) }}" class="inline">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="preference" value="would_not_return" />
+                <button
+                    type="submit"
+                    data-preference-toggle="would_not_return"
+                    aria-pressed="{{ $isWouldNotReturn ? 'true' : 'false' }}"
+                    @class([
+                        'min-h-[44px] px-4 py-2 rounded-xl border text-sm transition-colors inline-flex items-center gap-2 cursor-pointer',
+                        'bg-error-container text-on-error-container border-error/40 font-semibold' => $isWouldNotReturn,
+                        'bg-surface-container-lowest text-on-surface-variant border-outline-variant/70 hover:border-error/50 hover:text-error font-medium' => ! $isWouldNotReturn,
+                    ])
+                >
+                    <span
+                        data-preference-icon
+                        class="material-symbols-outlined text-[20px]"
+                        style="font-variation-settings: 'FILL' {{ $isWouldNotReturn ? 1 : 0 }};"
+                    >thumb_down</span>
+                    <span>Não voltaria</span>
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- Ação principal evidente: Registrar visita -->
     @if (! $isArchived)
         <section class="mb-6 bg-surface-container-lowest rounded-2xl border border-outline-variant/30 memory-card-shadow p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div class="flex items-center gap-3">

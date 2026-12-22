@@ -17,12 +17,61 @@ class Restaurant extends Model
 {
     use HasFactory, HasUuids;
 
+    public const LAST_VISIT_DATE_SQL = '(SELECT MAX(v.visit_date) FROM visits v WHERE v.restaurant_id = restaurants.id)';
+
+    public const CONSOLIDATED_SCORE_SQL = "(
+        SELECT AVG(rv.visit_avg)
+        FROM (
+            SELECT
+                v.id,
+                AVG((r.food + r.environment + r.service + r.value_for_money) / 4.0) AS visit_avg
+            FROM visits v
+            INNER JOIN reviews r ON r.visit_id = v.id AND r.status = 'COMPLETED'
+            WHERE v.restaurant_id = restaurants.id
+              AND (SELECT COUNT(*) FROM visit_participants vp WHERE vp.visit_id = v.id) > 0
+            GROUP BY v.id
+            HAVING COUNT(r.id) = (SELECT COUNT(*) FROM visit_participants vp WHERE vp.visit_id = v.id)
+        ) rv
+    )";
+
+    public const AVERAGE_TICKET_PER_PERSON_SQL = '(
+        SELECT
+            CASE
+                WHEN SUM(fv.participants_count) > 0
+                THEN SUM(fv.visit_total) / SUM(fv.participants_count)
+                ELSE NULL
+            END
+        FROM (
+            SELECT
+                v.id,
+                SUM(vi.quantity * vi.unit_price) AS visit_total,
+                GREATEST(
+                    (SELECT COUNT(*) FROM visit_participants vp WHERE vp.visit_id = v.id),
+                    1
+                ) AS participants_count
+            FROM visits v
+            INNER JOIN visit_items vi ON vi.visit_id = v.id
+            WHERE v.restaurant_id = restaurants.id
+            GROUP BY v.id
+        ) fv
+    )';
+
     protected function casts(): array
     {
         return [
             'status' => RestaurantStatus::class,
             'archived_at' => 'datetime',
         ];
+    }
+
+    public function scopeWithDerivedMetrics(Builder $query): Builder
+    {
+        return $query
+            ->select('restaurants.*')
+            ->withCount('visits')
+            ->selectRaw(self::LAST_VISIT_DATE_SQL.' AS last_visit_date')
+            ->selectRaw(self::CONSOLIDATED_SCORE_SQL.' AS consolidated_score')
+            ->selectRaw(self::AVERAGE_TICKET_PER_PERSON_SQL.' AS average_ticket_per_person');
     }
 
     public function scopeActive(Builder $query): Builder

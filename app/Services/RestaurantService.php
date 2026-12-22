@@ -6,6 +6,7 @@ use App\Enums\GroupStatus;
 use App\Enums\RestaurantStatus;
 use App\Models\Group;
 use App\Models\Restaurant;
+use App\Models\RestaurantPreference;
 use App\Models\User;
 use DomainException;
 use Illuminate\Http\UploadedFile;
@@ -176,6 +177,79 @@ class RestaurantService
             if ($oldDisk !== null && $oldPath !== null) {
                 $this->storageService->deleteAfterCommit($oldDisk, $oldPath);
             }
+        });
+    }
+
+    /**
+     * Atualiza ou alterna a preferência individual (Favorito / Não voltaria) do usuário
+     * garantindo exclusividade mútua sem afetar o parceiro (RF-RES-005..007, RN-011, CT-009).
+     */
+    public function updatePreference(
+        Restaurant $restaurant,
+        User $user,
+        ?string $togglePreference = null,
+        ?bool $explicitFavorite = null,
+        ?bool $explicitWouldNotReturn = null
+    ): RestaurantPreference {
+        return DB::transaction(function () use (
+            $restaurant,
+            $user,
+            $togglePreference,
+            $explicitFavorite,
+            $explicitWouldNotReturn
+        ): RestaurantPreference {
+            $existing = RestaurantPreference::query()
+                ->where('restaurant_id', $restaurant->id)
+                ->where('user_id', $user->id)
+                ->lockForUpdate()
+                ->first();
+
+            $currentFavorite = $existing?->favorite ?? false;
+            $currentWouldNotReturn = $existing?->would_not_return ?? false;
+
+            if ($togglePreference !== null) {
+                if ($togglePreference === 'favorite') {
+                    $newFavorite = ! $currentFavorite;
+                    $newWouldNotReturn = false;
+                } elseif ($togglePreference === 'would_not_return') {
+                    $newWouldNotReturn = ! $currentWouldNotReturn;
+                    $newFavorite = false;
+                } else {
+                    $newFavorite = false;
+                    $newWouldNotReturn = false;
+                }
+            } else {
+                if ($explicitFavorite === true && $explicitWouldNotReturn === true) {
+                    throw new DomainException('Um restaurante não pode ser marcado como Favorito e Não voltaria ao mesmo tempo.');
+                }
+
+                if ($explicitFavorite === true) {
+                    $newFavorite = true;
+                    $newWouldNotReturn = false;
+                } elseif ($explicitWouldNotReturn === true) {
+                    $newFavorite = false;
+                    $newWouldNotReturn = true;
+                } else {
+                    $newFavorite = $explicitFavorite ?? $currentFavorite;
+                    $newWouldNotReturn = $explicitWouldNotReturn ?? $currentWouldNotReturn;
+                }
+            }
+
+            if ($existing !== null) {
+                $existing->update([
+                    'favorite' => $newFavorite,
+                    'would_not_return' => $newWouldNotReturn,
+                ]);
+
+                return $existing->refresh();
+            }
+
+            return RestaurantPreference::create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $user->id,
+                'favorite' => $newFavorite,
+                'would_not_return' => $newWouldNotReturn,
+            ]);
         });
     }
 }

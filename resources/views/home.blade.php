@@ -188,6 +188,7 @@
                 @foreach ($restaurants as $restaurant)
                     @php
                         $cardCoverUrl = $restaurant->coverPhotoUrl();
+                        $cardPref = $restaurant->preferences->first();
                     @endphp
                     <a
                         href="{{ route('restaurants.show', $restaurant) }}"
@@ -207,6 +208,16 @@
                                         <span class="material-symbols-outlined text-[26px]">restaurant</span>
                                     </span>
                                 </div>
+                            @endif
+
+                            @if ($cardPref?->favorite)
+                                <span class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface-container-lowest/90 backdrop-blur-sm text-primary flex items-center justify-center shadow-xs" title="Marcado como Favorito">
+                                    <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">favorite</span>
+                                </span>
+                            @elseif ($cardPref?->would_not_return)
+                                <span class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface-container-lowest/90 backdrop-blur-sm text-error flex items-center justify-center shadow-xs" title="Não voltaria">
+                                    <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">thumb_down</span>
+                                </span>
                             @endif
                         </div>
 

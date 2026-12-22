@@ -64,7 +64,10 @@ class RestaurantController extends Controller
         $restaurantsQuery = $group->restaurants()
             ->active()
             ->where('status', RestaurantStatus::TO_VISIT)
-            ->with('category');
+            ->with([
+                'category',
+                'preferences' => fn ($query) => $query->where('user_id', $user->id),
+            ]);
 
         if ($search !== '') {
             $escapedSearch = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($search));
@@ -88,6 +91,231 @@ class RestaurantController extends Controller
             'categories' => $categories,
             'search' => $search,
             'selectedCategoryId' => $selectedCategoryId,
+            'sort' => $sort,
+        ]);
+    }
+
+    public function visited(Request $request): View
+    {
+        $user = $request->user();
+        $group = $user->activeGroup();
+
+        $search = trim((string) $request->query('q', ''));
+        $selectedCategoryId = trim((string) $request->query('category', ''));
+        $minScore = trim((string) $request->query('min_score', ''));
+        $selectedTagId = trim((string) $request->query('tag', ''));
+        $ticketRange = trim((string) $request->query('ticket', ''));
+        $preferenceFilter = trim((string) $request->query('preference', ''));
+        $sort = in_array($request->query('sort'), ['latest', 'oldest', 'best_rated'], true)
+            ? (string) $request->query('sort')
+            : 'latest';
+
+        if (! in_array($minScore, ['9', '8', '7', '5'], true)) {
+            $minScore = '';
+        }
+
+        if (! in_array($ticketRange, ['up_to_80', '80_to_150', '150_to_250', 'above_250'], true)) {
+            $ticketRange = '';
+        }
+
+        if (! in_array($preferenceFilter, ['favorite', 'would_not_return'], true)) {
+            $preferenceFilter = '';
+        }
+
+        if ($group === null) {
+            return view('restaurants.visited', [
+                'totalVisitedCount' => 0,
+                'restaurants' => null,
+                'categories' => collect(),
+                'tags' => collect(),
+                'search' => $search,
+                'selectedCategoryId' => '',
+                'minScore' => '',
+                'selectedTagId' => '',
+                'ticketRange' => '',
+                'preferenceFilter' => '',
+                'sort' => $sort,
+            ]);
+        }
+
+        $categories = Category::query()
+            ->availableForGroup($group)
+            ->orderByRaw('LOWER(name) ASC')
+            ->get();
+
+        $tags = $group->tags()
+            ->orderByRaw('LOWER(name) ASC')
+            ->get();
+
+        if ($selectedCategoryId !== '' && ! $categories->contains('id', $selectedCategoryId)) {
+            $selectedCategoryId = '';
+        }
+
+        if ($selectedTagId !== '' && ! $tags->contains('id', $selectedTagId)) {
+            $selectedTagId = '';
+        }
+
+        $totalVisitedCount = $group->restaurants()
+            ->active()
+            ->where('status', RestaurantStatus::VISITED)
+            ->count();
+
+        $restaurantsQuery = $group->restaurants()
+            ->active()
+            ->where('status', RestaurantStatus::VISITED)
+            ->withDerivedMetrics()
+            ->with([
+                'category',
+                'preferences' => fn ($query) => $query->where('user_id', $user->id),
+            ]);
+
+        if ($search !== '') {
+            $escapedSearch = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($search));
+            $restaurantsQuery->whereRaw("LOWER(restaurants.name) LIKE ? ESCAPE '\\'", ["%{$escapedSearch}%"]);
+        }
+
+        if ($selectedCategoryId !== '') {
+            $restaurantsQuery->where('restaurants.category_id', $selectedCategoryId);
+        }
+
+        if ($minScore !== '') {
+            $restaurantsQuery->whereRaw(Restaurant::CONSOLIDATED_SCORE_SQL.' >= ?', [(float) $minScore]);
+        }
+
+        if ($selectedTagId !== '') {
+            $restaurantsQuery->whereHas('visits.tags', fn ($query) => $query->where('tags.id', $selectedTagId));
+        }
+
+        if ($ticketRange !== '') {
+            match ($ticketRange) {
+                'up_to_80' => $restaurantsQuery->whereRaw(Restaurant::AVERAGE_TICKET_PER_PERSON_SQL.' <= ?', [80]),
+                '80_to_150' => $restaurantsQuery->whereRaw(Restaurant::AVERAGE_TICKET_PER_PERSON_SQL.' BETWEEN ? AND ?', [80, 150]),
+                '150_to_250' => $restaurantsQuery->whereRaw(Restaurant::AVERAGE_TICKET_PER_PERSON_SQL.' BETWEEN ? AND ?', [150, 250]),
+                'above_250' => $restaurantsQuery->whereRaw(Restaurant::AVERAGE_TICKET_PER_PERSON_SQL.' > ?', [250]),
+            };
+        }
+
+        if ($preferenceFilter === 'favorite') {
+            $restaurantsQuery->whereHas(
+                'preferences',
+                fn ($query) => $query->where('user_id', $user->id)->where('favorite', true)
+            );
+        } elseif ($preferenceFilter === 'would_not_return') {
+            $restaurantsQuery->whereHas(
+                'preferences',
+                fn ($query) => $query->where('user_id', $user->id)->where('would_not_return', true)
+            );
+        }
+
+        match ($sort) {
+            'oldest' => $restaurantsQuery
+                ->orderByRaw('last_visit_date ASC NULLS LAST')
+                ->orderBy('restaurants.created_at')
+                ->orderBy('restaurants.name'),
+            'best_rated' => $restaurantsQuery
+                ->orderByRaw('consolidated_score DESC NULLS LAST')
+                ->orderByRaw('last_visit_date DESC NULLS LAST')
+                ->orderBy('restaurants.name'),
+            default => $restaurantsQuery
+                ->orderByRaw('last_visit_date DESC NULLS LAST')
+                ->orderByDesc('restaurants.created_at')
+                ->orderBy('restaurants.name'),
+        };
+
+        return view('restaurants.visited', [
+            'totalVisitedCount' => $totalVisitedCount,
+            'restaurants' => $restaurantsQuery->paginate(20)->withQueryString(),
+            'categories' => $categories,
+            'tags' => $tags,
+            'search' => $search,
+            'selectedCategoryId' => $selectedCategoryId,
+            'minScore' => $minScore,
+            'selectedTagId' => $selectedTagId,
+            'ticketRange' => $ticketRange,
+            'preferenceFilter' => $preferenceFilter,
+            'sort' => $sort,
+        ]);
+    }
+
+    public function favorites(Request $request): View
+    {
+        $user = $request->user();
+        $group = $user->activeGroup();
+
+        $search = trim((string) $request->query('q', ''));
+        $selectedCategoryId = trim((string) $request->query('category', ''));
+        $statusFilter = trim((string) $request->query('status', ''));
+        $sort = $request->query('sort') === 'best_rated' ? 'best_rated' : 'latest';
+
+        if (! in_array($statusFilter, [RestaurantStatus::TO_VISIT->value, RestaurantStatus::VISITED->value], true)) {
+            $statusFilter = '';
+        }
+
+        if ($group === null) {
+            return view('restaurants.favorites', [
+                'totalFavoritesCount' => 0,
+                'restaurants' => null,
+                'categories' => collect(),
+                'search' => $search,
+                'selectedCategoryId' => '',
+                'statusFilter' => '',
+                'sort' => $sort,
+            ]);
+        }
+
+        $categories = Category::query()
+            ->availableForGroup($group)
+            ->orderByRaw('LOWER(name) ASC')
+            ->get();
+
+        if ($selectedCategoryId !== '' && ! $categories->contains('id', $selectedCategoryId)) {
+            $selectedCategoryId = '';
+        }
+
+        $baseFavoritesQuery = fn () => $group->restaurants()
+            ->active()
+            ->whereHas(
+                'preferences',
+                fn ($query) => $query->where('user_id', $user->id)->where('favorite', true)
+            );
+
+        $totalFavoritesCount = $baseFavoritesQuery()->count();
+
+        $restaurantsQuery = $baseFavoritesQuery()
+            ->withDerivedMetrics()
+            ->with('category');
+
+        if ($search !== '') {
+            $escapedSearch = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($search));
+            $restaurantsQuery->whereRaw("LOWER(restaurants.name) LIKE ? ESCAPE '\\'", ["%{$escapedSearch}%"]);
+        }
+
+        if ($selectedCategoryId !== '') {
+            $restaurantsQuery->where('restaurants.category_id', $selectedCategoryId);
+        }
+
+        if ($statusFilter !== '') {
+            $restaurantsQuery->where('restaurants.status', $statusFilter);
+        }
+
+        if ($sort === 'best_rated') {
+            $restaurantsQuery
+                ->orderByRaw('consolidated_score DESC NULLS LAST')
+                ->orderByDesc('restaurants.created_at')
+                ->orderBy('restaurants.name');
+        } else {
+            $restaurantsQuery
+                ->orderByDesc('restaurants.created_at')
+                ->orderBy('restaurants.name');
+        }
+
+        return view('restaurants.favorites', [
+            'totalFavoritesCount' => $totalFavoritesCount,
+            'restaurants' => $restaurantsQuery->paginate(20)->withQueryString(),
+            'categories' => $categories,
+            'search' => $search,
+            'selectedCategoryId' => $selectedCategoryId,
+            'statusFilter' => $statusFilter,
             'sort' => $sort,
         ]);
     }
