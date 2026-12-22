@@ -32,6 +32,37 @@ class GoogleAuthTest extends TestCase
         Socialite::shouldReceive('driver')->with('google')->once()->andReturn($provider);
     }
 
+    public function test_google_redirect_returns_friendly_error_when_credentials_are_missing(): void
+    {
+        config([
+            'services.google.client_id' => null,
+            'services.google.client_secret' => null,
+        ]);
+
+        $response = $this->get(route('auth.google.redirect'));
+
+        $response->assertRedirect(route('login'));
+        $response->assertSessionHasErrors('email');
+    }
+
+    public function test_google_redirect_builds_google_oauth_url_with_default_callback_uri(): void
+    {
+        config([
+            'services.google.client_id' => 'fake-google-client-id',
+            'services.google.client_secret' => 'fake-google-client-secret',
+            'services.google.redirect' => '/auth/google/callback',
+        ]);
+
+        $response = $this->get(route('auth.google.redirect'));
+
+        $response->assertRedirect();
+        $targetUrl = $response->headers->get('Location') ?? '';
+
+        $this->assertStringContainsString('accounts.google.com', $targetUrl);
+        $this->assertStringContainsString('client_id=fake-google-client-id', $targetUrl);
+        $this->assertStringContainsString(urlencode(url('/auth/google/callback')), $targetUrl);
+    }
+
     public function test_google_callback_creates_verified_user_and_personal_group_on_first_login(): void
     {
         $this->mockGoogleUser('google-123', '  Maria@Example.COM  ', 'Maria Silva');
