@@ -18,6 +18,7 @@
                 'name' => $tag->name,
                 'selected' => in_array($tag->id, $selectedTagIds, true),
             ])->values()->all(),
+            'reviewState' => $reviewState,
         ];
     @endphp
 
@@ -352,20 +353,14 @@
                 <div data-visit-photos-grid class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
             </section>
 
-            <!-- 5. Bloco de Avaliações Secretas do Casal (Preparado para a Fase 4 — TEL-07) -->
-            <section class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 memory-card-shadow p-5 sm:p-6">
-                <div class="flex items-start gap-3.5">
-                    <span class="w-11 h-11 rounded-full bg-primary-fixed text-primary flex items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-[22px]">lock</span>
-                    </span>
-                    <div>
-                        <h2 class="font-display text-lg font-semibold text-on-surface">
-                            Avaliações secretas do casal
-                        </h2>
-                        <p class="text-xs sm:text-sm text-on-surface-variant mt-1 leading-relaxed">
-                            Cada participante avalia individualmente Comida, Ambiente, Atendimento e Custo-benefício (0 a 10) com sigilo total até que os dois concluam. O módulo completo de avaliação e revelação simultânea será ativado na <strong>Fase 4</strong>.
-                        </p>
-                    </div>
+            <!-- 5. Bloco Dinâmico de Avaliações Secretas do Casal (TEL-07 — RF-AVA-001..012 / RN-015..020) -->
+            <section
+                id="visit-review-section"
+                data-visit-review-section
+                class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 memory-card-shadow p-5 sm:p-6"
+            >
+                <div data-visit-review-container>
+                    <!-- Renderizado dinamicamente a partir do estado sanitizado pelo servidor -->
                 </div>
             </section>
         </div>

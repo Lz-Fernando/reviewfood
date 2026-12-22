@@ -394,6 +394,11 @@ class RestaurantController extends Controller
 
         $userPreference = $restaurant->preferences->first();
         $indicators = $this->buildDerivedIndicators($restaurant);
+        $visitReviewBadges = $this->buildSafeVisitReviewBadges($restaurant, $user->id);
+
+        // Remove a relação bruta de avaliações antes de enviar à view para blindagem extra de sigilo (RF-AVA-005)
+        $restaurant->visits->each(fn (Visit $visit) => $visit->unsetRelation('reviews'));
+
         $activeMemberCount = $restaurant->group
             ? $restaurant->group->memberships()->where('status', GroupMemberStatus::ACTIVE)->count()
             : 0;
@@ -403,6 +408,7 @@ class RestaurantController extends Controller
             'coverPhotoUrl' => $restaurant->coverPhotoUrl(),
             'userPreference' => $userPreference,
             'indicators' => $indicators,
+            'visitReviewBadges' => $visitReviewBadges,
             'activeMemberCount' => $activeMemberCount,
             'todayInAppTz' => Carbon::now(config('app.timezone'))->toDateString(),
         ]);
@@ -583,5 +589,41 @@ class RestaurantController extends Controller
             'overall_score' => $overallScore,
             'criteria_scores' => $criteriaScores,
         ];
+    }
+
+    /**
+     * Deriva apenas o status seguro de avaliação de cada visita para exibição na linha do tempo (TEL-05),
+     * expondo a média somente quando todos os participantes concluíram (RN-017 / RF-AVA-005).
+     *
+     * @return array<string, array{state: 'REVEALED'|'WAITING_PARTNER'|'PENDING', formatted_score: string|null}>
+     */
+    private function buildSafeVisitReviewBadges(Restaurant $restaurant, string $viewerUserId): array
+    {
+        $badges = [];
+
+        foreach ($restaurant->visits as $visit) {
+            $participantsCount = $visit->participants->count();
+            $completedReviews = $visit->reviews->where('status', ReviewStatus::COMPLETED);
+            $isRevealed = $participantsCount > 0 && $completedReviews->count() === $participantsCount;
+
+            if ($isRevealed) {
+                $avg = (float) $completedReviews
+                    ->map(fn ($r) => ((int) $r->food + (int) $r->environment + (int) $r->service + (int) $r->value_for_money) / 4)
+                    ->avg();
+
+                $badges[$visit->id] = [
+                    'state' => 'REVEALED',
+                    'formatted_score' => number_format($avg, 1, ',', '.'),
+                ];
+            } else {
+                $myCompleted = $completedReviews->contains('user_id', $viewerUserId);
+                $badges[$visit->id] = [
+                    'state' => $myCompleted ? 'WAITING_PARTNER' : 'PENDING',
+                    'formatted_score' => null,
+                ];
+            }
+        }
+
+        return $badges;
     }
 }

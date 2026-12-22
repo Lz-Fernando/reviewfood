@@ -84,6 +84,17 @@ class VisitPolicy
         return $this->isActiveMemberOfVisitGroup($user, $visit);
     }
 
+    public function review(User $user, Visit $visit): bool
+    {
+        if (! $this->isActiveMemberOfVisitGroup($user, $visit)) {
+            return false;
+        }
+
+        return $visit->participants()
+            ->where('user_id', $user->id)
+            ->exists();
+    }
+
     private function isActiveMemberOfVisitGroup(User $user, Visit $visit): bool
     {
         $restaurant = $visit->restaurant;

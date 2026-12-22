@@ -452,6 +452,24 @@
                                 <span class="inline-block px-2.5 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-semibold">
                                     {{ $visit->visit_date->format('d/m/Y') }}
                                 </span>
+                                @php
+                                    $vBadge = $visitReviewBadges[$visit->id] ?? ['state' => 'PENDING', 'formatted_score' => null];
+                                @endphp
+                                @if ($vBadge['state'] === 'REVEALED')
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-fixed/60 text-primary text-xs font-bold">
+                                        <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">star</span>
+                                        {{ $vBadge['formatted_score'] }}
+                                    </span>
+                                @elseif ($vBadge['state'] === 'WAITING_PARTNER')
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-xs font-medium">
+                                        <span class="material-symbols-outlined text-[14px]">lock</span>
+                                        Aguardando parceiro(a)
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-xs">
+                                        Avaliação pendente
+                                    </span>
+                                @endif
                                 @if ($visit->photos->isNotEmpty())
                                     <span class="inline-flex items-center gap-1 text-xs text-on-surface-variant">
                                         <span class="material-symbols-outlined text-[14px]">photo_camera</span>

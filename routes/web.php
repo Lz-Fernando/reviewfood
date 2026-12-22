@@ -8,6 +8,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RestaurantArchiveController;
 use App\Http\Controllers\RestaurantController;
 use App\Http\Controllers\RestaurantPreferenceController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\TagController;
 use App\Http\Controllers\VisitController;
 use App\Http\Controllers\VisitItemController;
@@ -41,6 +42,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/visits/{visit}/photos', [VisitPhotoController::class, 'store'])->name('visits.photos.store');
     Route::delete('/visits/{visit}/photos/{photo}', [VisitPhotoController::class, 'destroy'])->name('visits.photos.destroy');
     Route::put('/visits/{visit}/tags', [VisitTagController::class, 'sync'])->name('visits.tags.sync');
+    Route::put('/visits/{visit}/review', [ReviewController::class, 'save'])->name('visits.review.save');
+    Route::post('/visits/{visit}/review/complete', [ReviewController::class, 'complete'])->name('visits.review.complete');
 
     Route::get('/media/{disk}/{path}', [MediaController::class, 'show'])
         ->where('path', '.*')

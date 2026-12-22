@@ -45,5 +45,10 @@ return [
         'tag_ids' => 'tags',
         'new_tag_name' => 'nome da tag',
         'tags' => 'tags',
+        'food' => 'comida',
+        'environment' => 'ambiente',
+        'service' => 'atendimento',
+        'value_for_money' => 'custo-benefício',
+        'comment' => 'comentário',
     ],
 ];

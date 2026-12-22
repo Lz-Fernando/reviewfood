@@ -6,6 +6,7 @@ use App\Http\Requests\Visit\StoreVisitRequest;
 use App\Http\Requests\Visit\UpdateVisitRequest;
 use App\Models\Restaurant;
 use App\Models\Visit;
+use App\Services\ReviewService;
 use App\Services\VisitService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -17,7 +18,10 @@ use Illuminate\View\View;
 
 class VisitController extends Controller
 {
-    public function __construct(private VisitService $visitService) {}
+    public function __construct(
+        private VisitService $visitService,
+        private ReviewService $reviewService
+    ) {}
 
     public function store(StoreVisitRequest $request, Restaurant $restaurant): RedirectResponse|JsonResponse
     {
@@ -60,12 +64,13 @@ class VisitController extends Controller
             'items',
             'photos.uploadedBy:id,name',
             'tags',
-            'reviews',
         ]);
 
         $restaurant = $visit->restaurant;
         $group = $restaurant->group;
         $canEdit = $request->user()->can('update', $visit);
+        $canReview = $request->user()->can('review', $visit);
+        $reviewState = $this->reviewService->buildVisitReviewState($visit, $request->user(), $canReview);
         $financialSummary = $this->visitService->buildFinancialSummary($visit);
 
         $financialSummary['items'] = array_map(
@@ -106,6 +111,7 @@ class VisitController extends Controller
             'visit' => $visit,
             'restaurant' => $restaurant,
             'canEdit' => $canEdit,
+            'reviewState' => $reviewState,
             'financialSummary' => $financialSummary,
             'groupTags' => $groupTags,
             'selectedTagIds' => $selectedTagIds,

@@ -31,31 +31,31 @@
 * **Etapa 2C:** `RestaurantPreferenceController` (`Favorito` / `Não voltaria` exclusivos por usuário sem reload `CT-009`), `Restaurant::scopeWithDerivedMetrics()`, abas vivas **Quero conhecer** (`TEL-03`), **Visitados** (`TEL-08`) e **Favoritos** (`TEL-09`) com filtros e ordenações da Seção 7.3 e `RestaurantPreferenceAndListTest` (3 testes).
 
 ### 2.4 Fase 3 — Visitas Dinâmicas (`TEL-06`), Itens, Fotos e Tags (`UC-04`, `UC-09`) (100% concluída)
-* **Autorização e Domínio (`VisitPolicy` e `VisitService`):**
-  * `VisitPolicy` autoriza escrita exclusivamente para membros ativos do grupo ativo e preserva leitura via `VisitParticipant` em grupos encerrados (Seção 10.4 / `RNF-SEG-010`).
-  * `VisitService::create()` valida grupo ativo com 2 membros (`RN-012`), restaurante não arquivado, bloqueia datas futuras no fuso `America/Sao_Paulo` (`RN-035`, `R-08`), vincula automaticamente ambos os membros em `visit_participants` e promove o restaurante para `VISITED` (`RN-010`, `CT-004`).
-  * `VisitService::delete()` remove a visita e dependentes em transação, retorna o status do restaurante para `TO_VISIT` caso volte a zero visitas e exclui as fotos físicas do storage pós-commit (`UC-09`, `RN-034`, `CT-016`).
-  * `VisitService::buildFinancialSummary()` usa aritmética decimal exata (`bcmath`) para subtotais, total e valor por pessoa (`CT-005`), exibindo `"Não informado"` quando não há itens (`RN-023`).
-* **Form Requests e Controllers Web (Sessão + CSRF):**
-  * `StoreVisitRequest`, `UpdateVisitRequest`, `StoreVisitItemRequest` (com normalização de vírgula decimal brasileira), `UpdateVisitItemRequest`, `StoreVisitPhotoRequest` (upload múltiplo) e `SyncVisitTagsRequest` (com `ValidGroupTag` `CT-015` + criação inline sem duplicidade case-insensitive `RN-008`).
-  * `VisitController`, `VisitItemController`, `VisitPhotoController` e `VisitTagController` registrados em `routes/web.php`.
-* **Tela Única Dinâmica `TEL-06` (`visits/show.blade.php` + `resources/js/visit-workspace.js`):**
-  * CTA **Registrar visita** ativado na `TEL-05` (`restaurants/show.blade.php`) junto aos links clicáveis do histórico cronológico.
-  * Edição de data, seleção/criação de tags, adição/edição/remoção de itens com recálculo imediato e upload múltiplo de fotos com compressão `<canvas>` *client-side* + modal personalizado `<x-confirm-modal />`, tudo via `fetch()` + CSRF sem recarregar a página (`ADR-016`, `CT-014`).
-* **Testes:** `VisitTest` (6 cenários cobrindo `CT-003`, `CT-004` com fronteira de fuso BRT/UTC, `CT-005`, `CT-011`, `CT-015` e `CT-016`). Total da suíte: **90 testes**.
+* `VisitPolicy` e `VisitService` transacional (data local sem futuro em `America/Sao_Paulo` `RN-035`, 2 participantes automáticos `RN-012`, promoção para `VISITED` `CT-004`, cálculo financeiro exato `bcmath` `CT-005`, upload privado múltiplo com URLs assinadas `CT-011`, tags com `ValidGroupTag` `CT-015` e exclusão com limpeza pós-commit e retorno para `TO_VISIT` `CT-016`).
+* `VisitController`, `VisitItemController`, `VisitPhotoController`, `VisitTagController`, tela dinâmica `visits/show.blade.php` + `resources/js/visit-workspace.js` e `VisitTest` (6 testes).
+
+### 2.5 Fase 4 — Avaliações Secretas e Revelação Simultânea (`TEL-07`, `UC-05`) (100% concluída)
+* **Autorização e Domínio (`VisitPolicy::review` e `ReviewService`):**
+  * `VisitPolicy::review()` exige grupo `ACTIVE`, membro `ACTIVE` e vínculo em `visit_participants` (`RN-013`, `RNF-SEG-010`).
+  * `ReviewService::save()` salva rascunho parcial (`DRAFT`, `completed_at = NULL`) e, caso a avaliação já esteja `COMPLETED`, mantém-na `COMPLETED` exigindo as 4 notas inteiras `0..10` para jamais reativar o sigilo após a revelação (`RN-019`, `ck_reviews_completion`).
+  * `ReviewService::complete()` serializa a conclusão com `lockForUpdate()` na visita e registra `COMPLETED` + `completed_at`.
+  * **Sigilo estrito no servidor (`ReviewService::buildVisitReviewState()` — `RF-AVA-005`, `RN-017`, `CT-006`):** enquanto todos os participantes obrigatórios não estiverem `COMPLETED`, **nenhuma nota, média ou comentário do parceiro é incluído no payload HTML/JSON** (expondo apenas `has_completed`); `VisitController::show` e `RestaurantController::show` também removem relações brutas de `reviews` antes de renderizar as views.
+  * Revelação simultânea automática (`REVEALED`) quando ambos concluem (`CT-007`), calculando médias individuais, médias por critério e média geral da visita, que passam a alimentar automaticamente as médias históricas do restaurante (`RN-018`, `RN-028`).
+* **Form Requests, Controller e Interface Dinâmica `TEL-07`:**
+  * `SaveReviewRequest`, `CompleteReviewRequest` (com *fallback* inteligente para notas já salvas no rascunho) e `ReviewController` (`PUT /visits/{visit}/review` e `POST /visits/{visit}/review/complete`).
+  * Bloco interativo `TEL-07` integrado sem reload na `TEL-06` (`visits/show.blade.php` + `resources/js/visit-workspace.js`), com seletores táteis `0–10` acessíveis (`>= 44×44px`, sem scroll horizontal em `360px`), estados *Pendente*, *Aguardando parceiro* e *Revelada* lado a lado, e badges seguros de avaliação na linha do tempo da `TEL-05`.
+* **Testes:** `ReviewTest` (6 cenários cobrindo rascunho/limites `0..10`, `CT-006` sigilo estrito em HTML e JSON, `RF-AVA-007` edição antes da revelação, `CT-007` revelação simultânea + médias do restaurante, `CT-008` edição pós-revelação sem reocultar e `CT-003`/`RNF-SEG-010`). Total da suíte: **96 testes**.
 
 ---
 
 ## 3. Próximos Passos
 
-### Fase 4 — Avaliações Secretas e Revelação Simultânea (`TEL-07`, `UC-05`, `CT-006`, `CT-007`, `CT-008`)
-1. `ReviewPolicy` e `SaveReviewRequest` / `CompleteReviewRequest` (4 notas inteiras `0..10` com peso igual + comentário individual opcional).
-2. `ReviewService`:
-   * Salvar rascunho (`DRAFT`) e concluir (`COMPLETED` + `completed_at`).
-   * **Sigilo estrito no servidor (`RF-AVA-005`, `RN-017`, `CT-006`):** nunca serializar nem enviar notas ou comentário do parceiro ao HTML/JSON enquanto ambos não concluírem; exibir apenas o status (*Pendente* / *Aguardando parceiro* / *Revelada*).
-   * Revelação simultânea automática quando os 2 participantes concluírem (`CT-007`), permitindo edição antes da revelação (sem revelar) e edição após a revelação (recalculando médias sem reocultar — `RN-019`, `CT-008`).
-3. `ReviewController` (`PUT /visits/{visit}/review` e `POST /visits/{visit}/review/complete`) integrado dinamicamente ao bloco de avaliação na `TEL-06` (`TEL-07`).
+### Fase 5 — Histórico Anterior Pós-Desvinculação (`TEL-15`, `CT-012`) e Consolidação de Acervo
+1. `PastHistoryController` (`GET /profile/history` e `GET /profile/history/{visit}`):
+   * Listar em modo **somente leitura** todas as visitas de grupos encerrados (`INACTIVE`) das quais o usuário foi participante (`VisitParticipant`), com busca por nome do restaurante, filtro de categoria e ordenação por data da visita (`Seção 7.3`, `RN-026`, `RN-027`).
+   * Exibir detalhes completos somente leitura da visita histórica (restaurante, categoria, data, itens/totais, fotos com URL assinada, tags e avaliações reveladas — mantendo ocultas avaliações de visitas que nunca foram reveladas antes do encerramento do grupo).
+2. Ativar o item **Histórico anterior** no menu de `Perfil` (`TEL-10`) com contador de visitas históricas.
+3. Suíte completa de testes `PastHistoryTest` validando `CT-012` ponta a ponta.
 
-### Fases 5 e 6
-* **Fase 5:** Tela `TEL-15` (*Perfil > Histórico anterior* somente leitura `CT-012`) e refinamentos finais de histórico/indicadores.
-* **Fase 6:** Hardening final, keep-alive Supabase Free no GitHub Actions, backup/restore e deploy Render Free.
+### Fase 6 — Hardening Final, Keep-Alive Supabase, Documentação de Operação e Deploy Render Free
+* Workflow `.github/workflows/supabase-keepalive.yml` (`0 12 */3 * *`), endpoint opcional `/health/db` protegido por `X-Health-Token`, Dockerfile/scripts de deploy Render Free, revisão final `CT-001` a `CT-017` e guia de backup/restore (`pg_dump`).
