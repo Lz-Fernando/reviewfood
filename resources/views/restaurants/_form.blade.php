@@ -3,8 +3,7 @@
     'method' => 'POST',
     'restaurant' => null,
     'coverPhotoUrl' => null,
-    'customCategories' => collect(),
-    'defaultCategories' => collect(),
+    'categories' => collect(),
     'submitLabel' => 'Salvar restaurante',
     'cancelUrl' => url('/'),
 ])
@@ -59,7 +58,7 @@
         <p data-field-error="name" class="mt-1.5 text-xs text-error hidden" role="alert"></p>
     </div>
 
-    <!-- Categoria principal (obrigatória) -->
+    <!-- Categoria principal unificada e personalizada (obrigatória) -->
     <div>
         <div class="flex items-center justify-between gap-2 mb-1.5">
             <label for="restaurant-category" class="block text-xs font-medium text-on-surface-variant">
@@ -70,38 +69,19 @@
             </a>
         </div>
 
-        <select
+        <x-custom-select
             id="restaurant-category"
             name="category_id"
-            data-label="categoria"
-            required
-            @error('category_id') aria-invalid="true" @enderror
-            @class([
-                'w-full min-h-[44px] bg-surface-container-lowest border rounded-lg px-4 py-2.5 text-base text-on-surface focus:outline-none focus:ring-1 transition-colors',
-                'border-error focus:border-error focus:ring-error' => $errors->has('category_id'),
-                'border-outline-variant focus:border-primary focus:ring-primary' => ! $errors->has('category_id'),
-            ])
-        >
-            <option value="">Selecione uma categoria...</option>
+            label="categoria"
+            :required="true"
+            :searchable="true"
+            search-placeholder="Filtrar categoria..."
+            placeholder="Selecione uma categoria..."
+            :options="$categories"
+            :value="$selectedCategoryId"
+            :has-error="$errors->has('category_id')"
+        />
 
-            @if ($customCategories->isNotEmpty())
-                <optgroup label="Categorias personalizadas do grupo">
-                    @foreach ($customCategories as $category)
-                        <option value="{{ $category->id }}" @selected($selectedCategoryId === $category->id)>
-                            {{ $category->name }}
-                        </option>
-                    @endforeach
-                </optgroup>
-            @endif
-
-            <optgroup label="Categorias padrão">
-                @foreach ($defaultCategories as $category)
-                    <option value="{{ $category->id }}" @selected($selectedCategoryId === $category->id)>
-                        {{ $category->name }}
-                    </option>
-                @endforeach
-            </optgroup>
-        </select>
         @error('category_id')
             <p data-server-error-for="category_id" class="mt-1.5 text-xs text-error">{{ $message }}</p>
         @enderror

@@ -2,7 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\CategoryType;
+use App\Enums\GroupMemberStatus;
+use App\Enums\RestaurantStatus;
 use App\Enums\ReviewStatus;
 use App\Http\Requests\Restaurant\StoreRestaurantRequest;
 use App\Http\Requests\Restaurant\UpdateRestaurantRequest;
@@ -21,6 +22,76 @@ class RestaurantController extends Controller
 {
     public function __construct(private RestaurantService $restaurantService) {}
 
+    public function toVisit(Request $request): View
+    {
+        $user = $request->user();
+        $group = $user->activeGroup();
+
+        $memberCount = $group
+            ? $group->memberships()->where('status', GroupMemberStatus::ACTIVE)->count()
+            : 0;
+
+        $search = trim((string) $request->query('q', ''));
+        $selectedCategoryId = trim((string) $request->query('category', ''));
+        $sort = $request->query('sort') === 'oldest' ? 'oldest' : 'latest';
+
+        if ($group === null) {
+            return view('home', [
+                'memberCount' => 0,
+                'totalToVisitCount' => 0,
+                'restaurants' => null,
+                'categories' => collect(),
+                'search' => $search,
+                'selectedCategoryId' => '',
+                'sort' => $sort,
+            ]);
+        }
+
+        $categories = Category::query()
+            ->availableForGroup($group)
+            ->orderByRaw('LOWER(name) ASC')
+            ->get();
+
+        if ($selectedCategoryId !== '' && ! $categories->contains('id', $selectedCategoryId)) {
+            $selectedCategoryId = '';
+        }
+
+        $totalToVisitCount = $group->restaurants()
+            ->active()
+            ->where('status', RestaurantStatus::TO_VISIT)
+            ->count();
+
+        $restaurantsQuery = $group->restaurants()
+            ->active()
+            ->where('status', RestaurantStatus::TO_VISIT)
+            ->with('category');
+
+        if ($search !== '') {
+            $escapedSearch = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($search));
+            $restaurantsQuery->whereRaw("LOWER(name) LIKE ? ESCAPE '\\'", ["%{$escapedSearch}%"]);
+        }
+
+        if ($selectedCategoryId !== '') {
+            $restaurantsQuery->where('category_id', $selectedCategoryId);
+        }
+
+        if ($sort === 'oldest') {
+            $restaurantsQuery->orderBy('created_at')->orderBy('name');
+        } else {
+            $restaurantsQuery->orderByDesc('created_at')->orderBy('name');
+        }
+
+        return view('home', [
+            'memberCount' => $memberCount,
+            'totalToVisitCount' => $totalToVisitCount,
+            'restaurants' => $restaurantsQuery->paginate(20)->withQueryString(),
+            'categories' => $categories,
+            'search' => $search,
+            'selectedCategoryId' => $selectedCategoryId,
+            'sort' => $sort,
+        ]);
+    }
+
     public function create(Request $request): View
     {
         Gate::authorize('create', Restaurant::class);
@@ -32,13 +103,9 @@ class RestaurantController extends Controller
         }
 
         return view('restaurants.create', [
-            'customCategories' => $group->categories()
-                ->where('type', CategoryType::CUSTOM)
-                ->orderBy('name')
-                ->get(),
-            'defaultCategories' => Category::query()
-                ->where('type', CategoryType::DEFAULT)
-                ->orderBy('name')
+            'categories' => Category::query()
+                ->availableForGroup($group)
+                ->orderByRaw('LOWER(name) ASC')
                 ->get(),
         ]);
     }
@@ -116,13 +183,9 @@ class RestaurantController extends Controller
         return view('restaurants.edit', [
             'restaurant' => $restaurant,
             'coverPhotoUrl' => $restaurant->coverPhotoUrl(),
-            'customCategories' => $group->categories()
-                ->where('type', CategoryType::CUSTOM)
-                ->orderBy('name')
-                ->get(),
-            'defaultCategories' => Category::query()
-                ->where('type', CategoryType::DEFAULT)
-                ->orderBy('name')
+            'categories' => Category::query()
+                ->availableForGroup($group)
+                ->orderByRaw('LOWER(name) ASC')
                 ->get(),
         ]);
     }

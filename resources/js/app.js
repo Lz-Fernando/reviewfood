@@ -125,7 +125,10 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        const visualTarget = input.closest('[data-photo-dropzone]') || input;
+        const visualTarget =
+            input.closest('[data-custom-select]')?.querySelector('[data-custom-select-trigger]') ||
+            input.closest('[data-photo-dropzone]') ||
+            input;
 
         if (isError) {
             visualTarget.classList.remove(...defaultBorderClasses);
@@ -136,6 +139,14 @@ document.addEventListener('DOMContentLoaded', () => {
             visualTarget.classList.add(...defaultBorderClasses);
             input.removeAttribute('aria-invalid');
         }
+    };
+
+    const focusInputTarget = (input) => {
+        if (!input) {
+            return;
+        }
+        const customTrigger = input.closest('[data-custom-select]')?.querySelector('[data-custom-select-trigger]');
+        (customTrigger || input).focus();
     };
 
     const getFieldLabel = (form, input) => {
@@ -186,6 +197,165 @@ document.addEventListener('DOMContentLoaded', () => {
             errorEl.classList.add('hidden');
         }
     };
+
+    const normalizeSearchText = (text) =>
+        String(text || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+
+    // Select customizado do Design System (substitui o popup nativo do navegador)
+    const customSelects = Array.from(document.querySelectorAll('[data-custom-select]'));
+
+    const closeCustomSelect = (container) => {
+        const menu = container.querySelector('[data-custom-select-menu]');
+        const trigger = container.querySelector('[data-custom-select-trigger]');
+        const chevron = container.querySelector('[data-custom-select-chevron]');
+        if (!menu || menu.classList.contains('hidden')) {
+            return;
+        }
+        menu.classList.add('hidden');
+        trigger?.setAttribute('aria-expanded', 'false');
+        chevron?.classList.remove('rotate-180');
+    };
+
+    customSelects.forEach((container) => {
+        const hiddenInput = container.querySelector('[data-custom-select-input]');
+        const trigger = container.querySelector('[data-custom-select-trigger]');
+        const labelEl = container.querySelector('[data-custom-select-label]');
+        const chevron = container.querySelector('[data-custom-select-chevron]');
+        const menu = container.querySelector('[data-custom-select-menu]');
+        const searchInput = container.querySelector('[data-custom-select-search]');
+        const emptyEl = container.querySelector('[data-custom-select-empty]');
+        const options = Array.from(container.querySelectorAll('[data-custom-select-option]'));
+
+        const filterOptions = (query) => {
+            const needle = normalizeSearchText(query);
+            let visibleCount = 0;
+
+            options.forEach((opt) => {
+                const text = normalizeSearchText(opt.dataset.optionLabel || opt.textContent);
+                const matches = needle === '' || text.includes(needle);
+                opt.classList.toggle('hidden', !matches);
+                if (matches) {
+                    visibleCount += 1;
+                }
+            });
+
+            if (emptyEl) {
+                emptyEl.classList.toggle('hidden', visibleCount > 0);
+            }
+        };
+
+        const selectOption = (selectedOpt) => {
+            if (!hiddenInput || !selectedOpt) {
+                return;
+            }
+
+            const newValue = selectedOpt.dataset.value ?? '';
+            const newLabel = selectedOpt.dataset.optionLabel ?? selectedOpt.textContent.trim();
+
+            hiddenInput.value = newValue;
+
+            if (labelEl) {
+                labelEl.textContent = newLabel || labelEl.dataset.placeholder || '';
+                labelEl.classList.remove('text-outline/70');
+                labelEl.classList.add('text-on-surface');
+            }
+
+            options.forEach((opt) => {
+                const isSelected = opt === selectedOpt;
+                opt.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+                opt.classList.toggle('bg-primary-fixed/45', isSelected);
+                opt.classList.toggle('text-primary', isSelected);
+                opt.classList.toggle('font-semibold', isSelected);
+                opt.classList.toggle('text-on-surface', !isSelected);
+                opt.classList.toggle('hover:bg-surface-container-low', !isSelected);
+
+                const checkIcon = opt.querySelector('[data-custom-select-check]');
+                checkIcon?.classList.toggle('hidden', !isSelected);
+            });
+
+            closeCustomSelect(container);
+            hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
+
+            if (hiddenInput.dataset.submitOnChange === 'true') {
+                const parentForm = container.closest('form');
+                if (parentForm) {
+                    if (typeof parentForm.requestSubmit === 'function') {
+                        parentForm.requestSubmit();
+                    } else {
+                        parentForm.submit();
+                    }
+                }
+            } else {
+                trigger?.focus();
+            }
+        };
+
+        trigger?.addEventListener('click', () => {
+            if (!menu) {
+                return;
+            }
+
+            const isOpening = menu.classList.contains('hidden');
+
+            customSelects.forEach((other) => {
+                if (other !== container) {
+                    closeCustomSelect(other);
+                }
+            });
+
+            if (isOpening) {
+                if (searchInput) {
+                    searchInput.value = '';
+                    filterOptions('');
+                }
+                menu.classList.remove('hidden');
+                trigger.setAttribute('aria-expanded', 'true');
+                chevron?.classList.add('rotate-180');
+
+                if (searchInput) {
+                    requestAnimationFrame(() => searchInput.focus());
+                }
+            } else {
+                closeCustomSelect(container);
+            }
+        });
+
+        searchInput?.addEventListener('input', () => {
+            filterOptions(searchInput.value);
+        });
+
+        searchInput?.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                const firstVisible = options.find((opt) => !opt.classList.contains('hidden'));
+                if (firstVisible) {
+                    selectOption(firstVisible);
+                }
+            }
+        });
+
+        options.forEach((opt) => {
+            opt.addEventListener('click', () => selectOption(opt));
+        });
+    });
+
+    document.addEventListener('click', (event) => {
+        customSelects.forEach((container) => {
+            if (!container.contains(event.target)) {
+                closeCustomSelect(container);
+            }
+        });
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            customSelects.forEach((container) => closeCustomSelect(container));
+        }
+    });
 
     // Inicializa uploaders de foto com compressão <canvas> e pré-visualização instantânea
     document.querySelectorAll('[data-photo-uploader]').forEach((uploader) => {
@@ -464,8 +634,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             const value = input.value.trim();
+            const isRequired = input.hasAttribute('required') || input.dataset.required === 'true';
 
-            if (input.hasAttribute('required') && value === '') {
+            if (isRequired && value === '') {
                 showFieldError(form, input, `O campo ${label} é obrigatório.`);
                 return false;
             }
@@ -486,7 +657,9 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         const fields = Array.from(
-            form.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]), textarea, select')
+            form.querySelectorAll(
+                'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([data-custom-select-search]), input[data-custom-select-input], textarea, select'
+            )
         );
 
         fields.forEach((input) => {
@@ -516,7 +689,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            const clearEventName = input.tagName === 'SELECT' || input.type === 'file' ? 'change' : 'input';
+            const clearEventName =
+                input.tagName === 'SELECT' || input.type === 'file' || input.hasAttribute('data-custom-select-input')
+                    ? 'change'
+                    : 'input';
             input.addEventListener(clearEventName, () => {
                 if (input.getAttribute('aria-invalid') === 'true') {
                     validateSingleInput(input, true);
@@ -550,7 +726,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (firstInvalidField) {
-                firstInvalidField.focus();
+                focusInputTarget(firstInvalidField);
                 return;
             }
 
@@ -594,7 +770,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
 
                     if (firstServerInvalid) {
-                        firstServerInvalid.focus();
+                        focusInputTarget(firstServerInvalid);
                     }
                     return;
                 }

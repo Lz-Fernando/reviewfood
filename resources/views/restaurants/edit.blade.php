@@ -23,8 +23,7 @@
                 'method' => 'PATCH',
                 'restaurant' => $restaurant,
                 'coverPhotoUrl' => $coverPhotoUrl,
-                'customCategories' => $customCategories,
-                'defaultCategories' => $defaultCategories,
+                'categories' => $categories,
                 'submitLabel' => 'Salvar alterações',
                 'cancelUrl' => route('restaurants.show', $restaurant),
             ])

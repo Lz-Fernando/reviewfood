@@ -67,8 +67,11 @@ class RestaurantTest extends TestCase
             ->get(route('restaurants.create'))
             ->assertOk()
             ->assertSee('Novo restaurante')
+            ->assertSee('data-custom-select', false)
             ->assertSee('Italiana')
             ->assertSee('Izakaya Japonês')
+            ->assertDontSee('Categorias personalizadas do grupo')
+            ->assertDontSee('Categorias padrão')
             ->assertDontSee('Categoria Privada Outro Grupo');
     }
 
@@ -428,5 +431,83 @@ class RestaurantTest extends TestCase
         $restaurant->refresh();
         $this->assertNull($restaurant->archived_at);
         $this->assertDatabaseHas('visits', ['id' => $visit->id]);
+    }
+
+    public function test_home_to_visit_list_shows_group_restaurants_and_supports_search_category_and_sort_ct_013(): void
+    {
+        $this->seed(CategorySeeder::class);
+
+        $userA = User::factory()->create();
+        $userB = User::factory()->create();
+        $groupA = $this->groupService->createPersonalGroup($userA);
+        $groupB = $this->groupService->createPersonalGroup($userB);
+
+        $catItaliana = Category::query()->where('name', 'Italiana')->firstOrFail();
+        $catJaponesa = Category::query()->where('name', 'Japonesa')->firstOrFail();
+
+        $older = Restaurant::create([
+            'group_id' => $groupA->id,
+            'category_id' => $catItaliana->id,
+            'created_by_user_id' => $userA->id,
+            'name' => 'Casa Toscana',
+            'address' => 'Endereço oculto no card inicial',
+            'status' => RestaurantStatus::TO_VISIT,
+        ]);
+        $older->forceFill(['created_at' => now()->subDays(5)])->save();
+
+        $newer = Restaurant::create([
+            'group_id' => $groupA->id,
+            'category_id' => $catJaponesa->id,
+            'created_by_user_id' => $userA->id,
+            'name' => 'Izakaya Nori',
+            'status' => RestaurantStatus::TO_VISIT,
+        ]);
+        $newer->forceFill(['created_at' => now()->subDay()])->save();
+
+        // Restaurante já visitado e restaurante de outro grupo não devem aparecer em Quero conhecer
+        Restaurant::create([
+            'group_id' => $groupA->id,
+            'category_id' => $catItaliana->id,
+            'created_by_user_id' => $userA->id,
+            'name' => 'Já Visitado',
+            'status' => RestaurantStatus::VISITED,
+        ]);
+
+        Restaurant::create([
+            'group_id' => $groupB->id,
+            'category_id' => $catItaliana->id,
+            'created_by_user_id' => $userB->id,
+            'name' => 'Segredo Outro Casal',
+            'status' => RestaurantStatus::TO_VISIT,
+        ]);
+
+        // Listagem padrão (mais recentes primeiro) e card enxuto sem endereço (RF-NAV-004)
+        $this->actingAs($userA)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSeeInOrder(['Izakaya Nori', 'Casa Toscana'])
+            ->assertDontSee('Endereço oculto no card inicial')
+            ->assertDontSee('Já Visitado')
+            ->assertDontSee('Segredo Outro Casal');
+
+        // Ordenação mais antigos primeiro
+        $this->actingAs($userA)
+            ->get(route('home', ['sort' => 'oldest']))
+            ->assertOk()
+            ->assertSeeInOrder(['Casa Toscana', 'Izakaya Nori']);
+
+        // Busca por nome case-insensitive
+        $this->actingAs($userA)
+            ->get(route('home', ['q' => 'toscana']))
+            ->assertOk()
+            ->assertSee('Casa Toscana')
+            ->assertDontSee('Izakaya Nori');
+
+        // Filtro por categoria
+        $this->actingAs($userA)
+            ->get(route('home', ['category' => $catJaponesa->id]))
+            ->assertOk()
+            ->assertSee('Izakaya Nori')
+            ->assertDontSee('Casa Toscana');
     }
 }

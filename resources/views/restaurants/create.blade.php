@@ -21,8 +21,7 @@
             @include('restaurants._form', [
                 'action' => route('restaurants.store'),
                 'method' => 'POST',
-                'customCategories' => $customCategories,
-                'defaultCategories' => $defaultCategories,
+                'categories' => $categories,
                 'submitLabel' => 'Cadastrar restaurante',
                 'cancelUrl' => route('home'),
             ])

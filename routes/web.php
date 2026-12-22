@@ -16,7 +16,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::view('/', 'home')->name('home');
+    Route::get('/', [RestaurantController::class, 'toVisit'])->name('home');
 
     Route::resource('restaurants', RestaurantController::class)->except(['index']);
     Route::post('/restaurants/{restaurant}/archive', [RestaurantArchiveController::class, 'archive'])->name('restaurants.archive');
