@@ -4,6 +4,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const defaultBorderClasses = ['border-outline-variant', 'focus:border-primary', 'focus:ring-primary'];
     const errorBorderClasses = ['border-error', 'focus:border-error', 'focus:ring-error'];
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const maxImageBytes = 5 * 1024 * 1024; // 5 MB (RNF-SEG-006)
+    const targetCompressedBytes = 500 * 1024; // 500 KB (RNF-PER-003)
+    const maxImageDimension = 1600; // Lado maior máximo 1600px (RNF-PER-003)
 
     const passwordChecks = {
         length: (value) => value.length >= 8,
@@ -13,18 +17,123 @@ document.addEventListener('DOMContentLoaded', () => {
         symbol: (value) => /[^A-Za-z0-9]/.test(value),
     };
 
+    const formatBytes = (bytes) => {
+        if (bytes < 1024) {
+            return `${bytes} B`;
+        }
+        if (bytes < 1024 * 1024) {
+            return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+        }
+        return `${(bytes / (1024 * 1024)).toFixed(2).replace('.', ',')} MB`;
+    };
+
+    const loadImageFromFile = (file) =>
+        new Promise((resolve, reject) => {
+            const objectUrl = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                URL.revokeObjectURL(objectUrl);
+                resolve(img);
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(objectUrl);
+                reject(new Error('Não foi possível processar a imagem selecionada.'));
+            };
+            img.src = objectUrl;
+        });
+
+    const canvasToBlob = (canvas, mimeType, quality) =>
+        new Promise((resolve) => {
+            canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+        });
+
+    /**
+     * Redimensiona e comprime imagens via <canvas> no navegador (RNF-PER-003):
+     * lado maior <= 1600px, formato WebP (fallback JPEG) e alvo < 500 KB.
+     */
+    const compressImageFile = async (file) => {
+        if (!allowedImageTypes.includes(file.type)) {
+            throw new Error('Selecione uma imagem nos formatos JPEG, PNG ou WebP.');
+        }
+
+        const img = await loadImageFromFile(file);
+        const naturalWidth = img.naturalWidth || img.width;
+        const naturalHeight = img.naturalHeight || img.height;
+
+        let targetWidth = naturalWidth;
+        let targetHeight = naturalHeight;
+
+        if (targetWidth > maxImageDimension || targetHeight > maxImageDimension) {
+            const ratio = Math.min(maxImageDimension / targetWidth, maxImageDimension / targetHeight);
+            targetWidth = Math.max(1, Math.round(targetWidth * ratio));
+            targetHeight = Math.max(1, Math.round(targetHeight * ratio));
+        }
+
+        const wasResized = targetWidth !== naturalWidth || targetHeight !== naturalHeight;
+
+        if (!wasResized && file.size <= targetCompressedBytes) {
+            return file;
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+
+        const context = canvas.getContext('2d');
+        if (!context) {
+            return file;
+        }
+
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+        let outputMime = 'image/webp';
+        let blob = await canvasToBlob(canvas, outputMime, 0.82);
+
+        if (!blob || blob.type !== 'image/webp') {
+            outputMime = 'image/jpeg';
+            blob = await canvasToBlob(canvas, outputMime, 0.82);
+        }
+
+        if (blob && blob.size > targetCompressedBytes) {
+            const secondPass = await canvasToBlob(canvas, outputMime, 0.68);
+            if (secondPass && secondPass.size < blob.size) {
+                blob = secondPass;
+            }
+        }
+
+        if (!blob) {
+            return file;
+        }
+
+        if (!wasResized && blob.size >= file.size) {
+            return file;
+        }
+
+        const extension = blob.type === 'image/webp' ? 'webp' : 'jpg';
+        const baseName = file.name.replace(/\.[^/.]+$/, '') || 'photo';
+
+        return new File([blob], `${baseName}.${extension}`, {
+            type: blob.type,
+            lastModified: Date.now(),
+        });
+    };
+
     const setInputBorderError = (input, isError) => {
         if (!input) {
             return;
         }
 
+        const visualTarget = input.closest('[data-photo-dropzone]') || input;
+
         if (isError) {
-            input.classList.remove(...defaultBorderClasses);
-            input.classList.add(...errorBorderClasses);
+            visualTarget.classList.remove(...defaultBorderClasses);
+            visualTarget.classList.add(...errorBorderClasses);
             input.setAttribute('aria-invalid', 'true');
         } else {
-            input.classList.remove(...errorBorderClasses);
-            input.classList.add(...defaultBorderClasses);
+            visualTarget.classList.remove(...errorBorderClasses);
+            visualTarget.classList.add(...defaultBorderClasses);
             input.removeAttribute('aria-invalid');
         }
     };
@@ -77,6 +186,132 @@ document.addEventListener('DOMContentLoaded', () => {
             errorEl.classList.add('hidden');
         }
     };
+
+    // Inicializa uploaders de foto com compressão <canvas> e pré-visualização instantânea
+    document.querySelectorAll('[data-photo-uploader]').forEach((uploader) => {
+        const form = uploader.closest('form');
+        const fileInput = uploader.querySelector('input[type="file"][data-compress-image]');
+        const previewWrapper = uploader.querySelector('[data-photo-preview-wrapper]');
+        const previewImg = uploader.querySelector('[data-photo-preview]');
+        const emptyState = uploader.querySelector('[data-photo-empty]');
+        const metaBadge = uploader.querySelector('[data-photo-meta]');
+        const clearBtn = uploader.querySelector('[data-clear-photo]');
+        const removeInput = uploader.querySelector('[data-remove-photo-input]');
+
+        let currentObjectUrl = null;
+
+        const revokePreviewUrl = () => {
+            if (currentObjectUrl) {
+                URL.revokeObjectURL(currentObjectUrl);
+                currentObjectUrl = null;
+            }
+        };
+
+        const showEmptyUploader = () => {
+            revokePreviewUrl();
+            if (previewImg) {
+                previewImg.removeAttribute('src');
+            }
+            previewWrapper?.classList.add('hidden');
+            emptyState?.classList.remove('hidden');
+            if (metaBadge) {
+                metaBadge.textContent = '';
+                metaBadge.classList.add('hidden');
+            }
+        };
+
+        fileInput?.addEventListener('change', () => {
+            const rawFile = fileInput.files?.[0];
+
+            if (!rawFile) {
+                return;
+            }
+
+            if (form) {
+                clearFieldError(form, fileInput);
+            }
+
+            if (!allowedImageTypes.includes(rawFile.type)) {
+                fileInput.value = '';
+                if (form) {
+                    showFieldError(form, fileInput, 'Selecione uma imagem nos formatos JPEG, PNG ou WebP.');
+                }
+                return;
+            }
+
+            if (metaBadge) {
+                metaBadge.textContent = 'Otimizando imagem...';
+                metaBadge.classList.remove('hidden');
+            }
+
+            const compressionTask = (async () => {
+                try {
+                    const optimizedFile = await compressImageFile(rawFile);
+
+                    if (optimizedFile.size > maxImageBytes) {
+                        fileInput.value = '';
+                        showEmptyUploader();
+                        if (form) {
+                            showFieldError(form, fileInput, 'A imagem otimizada ainda ultrapassa o limite de 5 MB.');
+                        }
+                        return;
+                    }
+
+                    if (optimizedFile !== rawFile && typeof DataTransfer !== 'undefined') {
+                        const transfer = new DataTransfer();
+                        transfer.items.add(optimizedFile);
+                        fileInput.files = transfer.files;
+                    }
+
+                    if (removeInput) {
+                        removeInput.value = '0';
+                    }
+
+                    revokePreviewUrl();
+                    currentObjectUrl = URL.createObjectURL(optimizedFile);
+
+                    if (previewImg) {
+                        previewImg.src = currentObjectUrl;
+                    }
+                    emptyState?.classList.add('hidden');
+                    previewWrapper?.classList.remove('hidden');
+
+                    if (metaBadge) {
+                        metaBadge.textContent = `Foto pronta · ${formatBytes(optimizedFile.size)}`;
+                        metaBadge.classList.remove('hidden');
+                    }
+                } catch (error) {
+                    fileInput.value = '';
+                    showEmptyUploader();
+                    if (form) {
+                        showFieldError(
+                            form,
+                            fileInput,
+                            error instanceof Error ? error.message : 'Não foi possível processar a imagem.'
+                        );
+                    }
+                } finally {
+                    fileInput._compressionPromise = null;
+                }
+            })();
+
+            fileInput._compressionPromise = compressionTask;
+        });
+
+        clearBtn?.addEventListener('click', (event) => {
+            event.preventDefault();
+            if (fileInput) {
+                fileInput.value = '';
+                if (form) {
+                    clearFieldError(form, fileInput);
+                }
+            }
+            if (removeInput) {
+                removeInput.value = '1';
+            }
+            showEmptyUploader();
+        });
+    });
 
     const forms = document.querySelectorAll('form[data-ajax-form]');
 
@@ -206,8 +441,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 return evaluatePasswordConfirmation(isSubmitting);
             }
 
-            const value = input.value.trim();
             const label = getFieldLabel(form, input);
+
+            if (input.type === 'file') {
+                const selectedFile = input.files?.[0];
+                if (input.hasAttribute('required') && !selectedFile) {
+                    showFieldError(form, input, `O campo ${label} é obrigatório.`);
+                    return false;
+                }
+                if (selectedFile) {
+                    if (!allowedImageTypes.includes(selectedFile.type)) {
+                        showFieldError(form, input, 'Selecione uma imagem nos formatos JPEG, PNG ou WebP.');
+                        return false;
+                    }
+                    if (selectedFile.size > maxImageBytes) {
+                        showFieldError(form, input, 'A imagem não pode ultrapassar 5 MB.');
+                        return false;
+                    }
+                }
+                clearFieldError(form, input);
+                return true;
+            }
+
+            const value = input.value.trim();
 
             if (input.hasAttribute('required') && value === '') {
                 showFieldError(form, input, `O campo ${label} é obrigatório.`);
@@ -260,7 +516,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            input.addEventListener('input', () => {
+            const clearEventName = input.tagName === 'SELECT' || input.type === 'file' ? 'change' : 'input';
+            input.addEventListener(clearEventName, () => {
                 if (input.getAttribute('aria-invalid') === 'true') {
                     validateSingleInput(input, true);
                 }
@@ -273,6 +530,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
             passwordTouched = true;
             confirmTouched = true;
+
+            // Aguarda qualquer compressão <canvas> em andamento antes de validar/enviar
+            const pendingCompressions = fields
+                .filter((input) => input.type === 'file' && input._compressionPromise)
+                .map((input) => input._compressionPromise);
+
+            if (pendingCompressions.length > 0) {
+                await Promise.allSettled(pendingCompressions);
+            }
 
             let firstInvalidField = null;
 

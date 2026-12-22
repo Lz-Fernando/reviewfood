@@ -47,6 +47,10 @@ class ProfileController extends Controller
             ? $activeGroup->tags()->count()
             : 0;
 
+        $archivedRestaurantsCount = $activeGroup
+            ? $activeGroup->restaurants()->archived()->count()
+            : 0;
+
         return view('profile.index', [
             'user' => $user,
             'activeGroup' => $activeGroup,
@@ -55,6 +59,7 @@ class ProfileController extends Controller
             'pendingSentCount' => $pendingSentCount,
             'customCategoriesCount' => $customCategoriesCount,
             'tagsCount' => $tagsCount,
+            'archivedRestaurantsCount' => $archivedRestaurantsCount,
         ]);
     }
 }

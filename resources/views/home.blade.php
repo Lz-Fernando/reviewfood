@@ -43,9 +43,16 @@
             Nenhum restaurante cadastrado ainda
         </h2>
         <p class="text-sm text-on-surface-variant max-w-md mx-auto">
-            O cadastro e as listas de restaurantes chegam na Fase 2. Por enquanto, você já pode configurar seu perfil e vincular seu(sua) parceiro(a).
+            Comece adicionando os lugares que vocês desejam conhecer juntos pelo botão <strong>+</strong> ou abaixo.
         </p>
         <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <a
+                href="{{ route('restaurants.create') }}"
+                class="min-h-[44px] px-5 py-2.5 bg-primary text-on-primary text-sm font-semibold rounded-lg hover:bg-primary-container transition-colors inline-flex items-center gap-2"
+            >
+                <span class="material-symbols-outlined text-[18px]">add</span>
+                Cadastrar restaurante
+            </a>
             <a
                 href="{{ route('profile.index') }}"
                 class="min-h-[44px] px-5 py-2.5 bg-surface-container text-on-surface text-sm font-medium rounded-lg border border-outline-variant hover:bg-surface-container-high transition-colors inline-flex items-center gap-2"

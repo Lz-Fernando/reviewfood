@@ -61,6 +61,13 @@
                 <a href="{{ route('profile.index') }}" class="{{ $activeTab === 'profile' ? 'text-primary font-semibold' : 'text-secondary hover:text-primary' }} transition-colors">
                     Perfil
                 </a>
+                <a
+                    href="{{ route('restaurants.create') }}"
+                    class="min-h-[40px] px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors inline-flex items-center gap-1.5"
+                >
+                    <span class="material-symbols-outlined text-[18px]">add</span>
+                    Novo restaurante
+                </a>
             </nav>
         </div>
     </header>
@@ -96,10 +103,10 @@
             </a>
 
             <div class="flex flex-col items-center justify-center -mt-6">
-                <a href="{{ url('/') }}" aria-label="Cadastrar restaurante (em breve na Fase 2)" class="w-12 h-12 rounded-full bg-primary text-on-primary shadow-md flex items-center justify-center hover:bg-primary-container transition-colors">
+                <a href="{{ route('restaurants.create') }}" aria-label="Cadastrar restaurante" class="w-12 h-12 rounded-full bg-primary text-on-primary shadow-md flex items-center justify-center hover:bg-primary-container transition-colors">
                     <span class="material-symbols-outlined text-[28px]">add</span>
                 </a>
-                <span class="text-[11px] text-secondary mt-1 leading-tight">Novo</span>
+                <span class="text-[11px] {{ $activeTab === 'create' ? 'text-primary font-semibold' : 'text-secondary' }} mt-1 leading-tight">Novo</span>
             </div>
 
             <a href="{{ url('/') }}" class="min-h-[44px] flex flex-col items-center justify-center text-secondary/60" title="Disponível na Fase 2">

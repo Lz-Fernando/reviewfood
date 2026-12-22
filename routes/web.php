@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RestaurantArchiveController;
+use App\Http\Controllers\RestaurantController;
 use App\Http\Controllers\TagController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,7 +18,17 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('/', 'home')->name('home');
 
+    Route::resource('restaurants', RestaurantController::class)->except(['index']);
+    Route::post('/restaurants/{restaurant}/archive', [RestaurantArchiveController::class, 'archive'])->name('restaurants.archive');
+    Route::post('/restaurants/{restaurant}/restore', [RestaurantArchiveController::class, 'restore'])->name('restaurants.restore');
+
+    Route::get('/media/{disk}/{path}', [MediaController::class, 'show'])
+        ->where('path', '.*')
+        ->middleware('signed')
+        ->name('media.signed');
+
     Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');
+    Route::get('/profile/archived', [RestaurantArchiveController::class, 'index'])->name('restaurants.archived');
 
     Route::get('/profile/partner', [PartnerController::class, 'index'])->name('partner.index');
     Route::post('/profile/partner/invitations', [PartnerController::class, 'storeInvitation'])->name('partner.invitations.store');
