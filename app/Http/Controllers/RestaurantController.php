@@ -15,6 +15,7 @@ use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -393,12 +394,17 @@ class RestaurantController extends Controller
 
         $userPreference = $restaurant->preferences->first();
         $indicators = $this->buildDerivedIndicators($restaurant);
+        $activeMemberCount = $restaurant->group
+            ? $restaurant->group->memberships()->where('status', GroupMemberStatus::ACTIVE)->count()
+            : 0;
 
         return view('restaurants.show', [
             'restaurant' => $restaurant,
             'coverPhotoUrl' => $restaurant->coverPhotoUrl(),
             'userPreference' => $userPreference,
             'indicators' => $indicators,
+            'activeMemberCount' => $activeMemberCount,
+            'todayInAppTz' => Carbon::now(config('app.timezone'))->toDateString(),
         ]);
     }
 

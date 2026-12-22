@@ -245,32 +245,83 @@
         </div>
     </section>
 
-    <!-- Ação principal evidente: Registrar visita -->
+    <!-- Ação principal evidente: Registrar visita (RF-VIS-002 / RN-012 / UC-04) -->
     @if (! $isArchived)
-        <section class="mb-6 bg-surface-container-lowest rounded-2xl border border-outline-variant/30 memory-card-shadow p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <span class="w-11 h-11 rounded-full bg-primary-fixed text-primary flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined text-[22px]">edit_document</span>
-                </span>
-                <div>
-                    <h2 class="font-display text-base sm:text-lg font-semibold text-on-surface">
-                        Foram conhecer este lugar?
-                    </h2>
-                    <p class="text-xs sm:text-sm text-on-surface-variant">
-                        Registrem a visita com itens, fotos e avaliações secretas do casal.
-                    </p>
-                </div>
-            </div>
+        <section class="mb-6 bg-surface-container-lowest rounded-2xl border border-outline-variant/30 memory-card-shadow p-4 sm:p-5">
+            @if (($activeMemberCount ?? 0) === 2)
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <span class="w-11 h-11 rounded-full bg-primary-fixed text-primary flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-[22px]">edit_document</span>
+                        </span>
+                        <div>
+                            <h2 class="font-display text-base sm:text-lg font-semibold text-on-surface">
+                                Foram conhecer este lugar?
+                            </h2>
+                            <p class="text-xs sm:text-sm text-on-surface-variant">
+                                Escolha a data e abra a página da visita para registrar itens, fotos, tags e avaliações.
+                            </p>
+                        </div>
+                    </div>
 
-            <button
-                type="button"
-                disabled
-                title="O registro dinâmico de visitas será ativado na Fase 3"
-                class="min-h-[44px] px-5 py-2.5 rounded-full bg-primary/80 text-on-primary text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 opacity-80 cursor-not-allowed shrink-0"
-            >
-                <span class="material-symbols-outlined text-[18px]">edit_document</span>
-                Registrar visita (Fase 3)
-            </button>
+                    <form
+                        method="POST"
+                        action="{{ route('restaurants.visits.store', $restaurant) }}"
+                        novalidate
+                        autocomplete="off"
+                        data-ajax-form
+                        class="flex flex-col sm:flex-row sm:items-start gap-2.5 shrink-0"
+                    >
+                        @csrf
+                        <div>
+                            <label for="new-visit-date" class="sr-only">Data da visita</label>
+                            <input
+                                id="new-visit-date"
+                                name="visit_date"
+                                type="date"
+                                data-label="data da visita"
+                                required
+                                max="{{ $todayInAppTz ?? now(config('app.timezone'))->toDateString() }}"
+                                value="{{ $todayInAppTz ?? now(config('app.timezone'))->toDateString() }}"
+                                class="w-full sm:w-auto min-h-[44px] bg-surface-container-lowest border border-outline-variant rounded-xl px-3.5 py-2 text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                            />
+                            <p data-field-error="visit_date" class="mt-1 text-xs text-error hidden" role="alert"></p>
+                        </div>
+
+                        <button
+                            type="submit"
+                            class="min-h-[44px] px-5 py-2.5 rounded-full bg-primary text-on-primary text-xs font-bold uppercase tracking-wider hover:bg-primary-container transition-colors inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 shadow-xs"
+                        >
+                            <span class="material-symbols-outlined text-[18px]">edit_document</span>
+                            Registrar visita
+                        </button>
+                    </form>
+                </div>
+            @else
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <span class="w-11 h-11 rounded-full bg-primary-fixed text-primary flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-[22px]">favorite</span>
+                        </span>
+                        <div>
+                            <h2 class="font-display text-base sm:text-lg font-semibold text-on-surface">
+                                Vincule seu(sua) parceiro(a) para registrar visitas
+                            </h2>
+                            <p class="text-xs sm:text-sm text-on-surface-variant">
+                                As visitas e avaliações secretas são compartilhadas pelos 2 membros do casal.
+                            </p>
+                        </div>
+                    </div>
+
+                    <a
+                        href="{{ route('partner.index') }}"
+                        class="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors inline-flex items-center justify-center gap-1.5 shrink-0"
+                    >
+                        <span class="material-symbols-outlined text-[18px]">person_add</span>
+                        Convidar parceiro(a)
+                    </a>
+                </div>
+            @endif
         </section>
     @endif
 
@@ -392,11 +443,23 @@
         @else
             <div class="divide-y divide-outline-variant/30">
                 @foreach ($restaurant->visits as $visit)
-                    <article class="py-4 first:pt-0 last:pb-0 flex items-center justify-between gap-4">
-                        <div>
-                            <span class="inline-block px-2.5 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-semibold">
-                                {{ $visit->visit_date->format('d/m/Y') }}
-                            </span>
+                    <a
+                        href="{{ route('visits.show', $visit) }}"
+                        class="py-4 first:pt-0 last:pb-0 flex items-center justify-between gap-4 group hover:bg-surface-container-low/50 -mx-2 px-2 rounded-xl transition-colors"
+                    >
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="inline-block px-2.5 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-semibold">
+                                    {{ $visit->visit_date->format('d/m/Y') }}
+                                </span>
+                                @if ($visit->photos->isNotEmpty())
+                                    <span class="inline-flex items-center gap-1 text-xs text-on-surface-variant">
+                                        <span class="material-symbols-outlined text-[14px]">photo_camera</span>
+                                        {{ $visit->photos->count() }}
+                                    </span>
+                                @endif
+                            </div>
+
                             @if ($visit->tags->isNotEmpty())
                                 <div class="mt-2 flex flex-wrap gap-1.5">
                                     @foreach ($visit->tags as $tag)
@@ -408,19 +471,22 @@
                             @endif
                         </div>
 
-                        <div class="text-right text-xs text-on-surface-variant">
-                            @if ($visit->items->isNotEmpty())
-                                @php
-                                    $visitTotal = $visit->items->sum(fn ($item) => ((int) $item->quantity) * ((float) $item->unit_price));
-                                @endphp
-                                <p class="font-semibold text-on-surface">
-                                    R$ {{ number_format($visitTotal, 2, ',', '.') }}
-                                </p>
-                            @else
-                                <p>Valor não informado</p>
-                            @endif
+                        <div class="flex items-center gap-2 shrink-0">
+                            <div class="text-right text-xs text-on-surface-variant">
+                                @if ($visit->items->isNotEmpty())
+                                    @php
+                                        $visitTotal = $visit->items->sum(fn ($item) => ((int) $item->quantity) * ((float) $item->unit_price));
+                                    @endphp
+                                    <p class="font-semibold text-on-surface">
+                                        R$ {{ number_format($visitTotal, 2, ',', '.') }}
+                                    </p>
+                                @else
+                                    <p>Valor não informado</p>
+                                @endif
+                            </div>
+                            <span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors">chevron_right</span>
                         </div>
-                    </article>
+                    </a>
                 @endforeach
             </div>
         @endif

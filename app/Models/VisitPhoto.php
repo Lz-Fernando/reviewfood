@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\StorageService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,6 +19,11 @@ class VisitPhoto extends Model
         return [
             'size_bytes' => 'integer',
         ];
+    }
+
+    public function photoUrl(int $ttlMinutes = 15): ?string
+    {
+        return app(StorageService::class)->temporaryUrl($this->disk, $this->path, $ttlMinutes);
     }
 
     public function visit(): BelongsTo

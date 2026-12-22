@@ -1,3 +1,5 @@
+import { initVisitWorkspace } from './visit-workspace';
+
 document.addEventListener('DOMContentLoaded', () => {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 
@@ -901,8 +903,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Modal global personalizado de confirmação (substitui window.confirm nativo)
+    // Modal global personalizado de confirmação (substitui window.confirm nativo em formulários e ações dinâmicas)
     const confirmModal = document.getElementById('app-confirm-modal');
+    let openConfirmDialog = ({ message, onConfirm }) => {
+        if (window.confirm(message)) {
+            onConfirm?.();
+        }
+    };
+
     if (confirmModal) {
         const titleEl = confirmModal.querySelector('[data-confirm-title-el]');
         const messageEl = confirmModal.querySelector('[data-confirm-message-el]');
@@ -911,35 +919,35 @@ document.addEventListener('DOMContentLoaded', () => {
         const cancelBtn = confirmModal.querySelector('[data-confirm-cancel]');
         const backdropEl = confirmModal.querySelector('[data-confirm-backdrop]');
 
-        let pendingForm = null;
+        let pendingCallback = null;
         let lastFocusedTrigger = null;
 
         const closeConfirmModal = () => {
             confirmModal.classList.add('hidden');
             confirmModal.classList.remove('flex');
             document.body.classList.remove('overflow-hidden');
-            pendingForm = null;
+            pendingCallback = null;
             if (lastFocusedTrigger) {
                 lastFocusedTrigger.focus();
                 lastFocusedTrigger = null;
             }
         };
 
-        const openConfirmModal = (form) => {
-            pendingForm = form;
+        openConfirmDialog = ({ title, message, buttonText, icon, onConfirm }) => {
+            pendingCallback = onConfirm;
             lastFocusedTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
             if (titleEl) {
-                titleEl.textContent = form.dataset.confirmTitle || 'Confirmar ação';
+                titleEl.textContent = title || 'Confirmar ação';
             }
             if (messageEl) {
-                messageEl.textContent = form.dataset.confirmMessage || 'Tem certeza que deseja continuar?';
+                messageEl.textContent = message || 'Tem certeza que deseja continuar?';
             }
             if (acceptBtn) {
-                acceptBtn.textContent = form.dataset.confirmButton || 'Confirmar';
+                acceptBtn.textContent = buttonText || 'Confirmar';
             }
             if (iconEl) {
-                iconEl.textContent = form.dataset.confirmIcon || 'delete';
+                iconEl.textContent = icon || 'delete';
             }
 
             confirmModal.classList.remove('hidden');
@@ -948,8 +956,14 @@ document.addEventListener('DOMContentLoaded', () => {
             cancelBtn?.focus();
         };
 
-        document.querySelectorAll('form[data-confirm-message]').forEach((form) => {
-            form.addEventListener('submit', (event) => {
+        document.addEventListener(
+            'submit',
+            (event) => {
+                const form = event.target instanceof HTMLFormElement ? event.target : null;
+                if (!form || !form.hasAttribute('data-confirm-message')) {
+                    return;
+                }
+
                 if (form.dataset.confirmed === 'true') {
                     delete form.dataset.confirmed;
                     return;
@@ -957,24 +971,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 event.preventDefault();
                 event.stopImmediatePropagation();
-                openConfirmModal(form);
-            }, true);
-        });
+
+                openConfirmDialog({
+                    title: form.dataset.confirmTitle,
+                    message: form.dataset.confirmMessage,
+                    buttonText: form.dataset.confirmButton,
+                    icon: form.dataset.confirmIcon,
+                    onConfirm: () => {
+                        form.dataset.confirmed = 'true';
+                        if (typeof form.requestSubmit === 'function') {
+                            form.requestSubmit();
+                        } else {
+                            form.submit();
+                        }
+                    },
+                });
+            },
+            true
+        );
 
         acceptBtn?.addEventListener('click', () => {
-            if (!pendingForm) {
+            if (!pendingCallback) {
                 return;
             }
 
-            const formToSubmit = pendingForm;
+            const action = pendingCallback;
             closeConfirmModal();
-            formToSubmit.dataset.confirmed = 'true';
-
-            if (typeof formToSubmit.requestSubmit === 'function') {
-                formToSubmit.requestSubmit();
-            } else {
-                formToSubmit.submit();
-            }
+            action();
         });
 
         cancelBtn?.addEventListener('click', closeConfirmModal);
@@ -986,6 +1009,14 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+
+    initVisitWorkspace({
+        csrfToken,
+        compressImageFile,
+        allowedImageTypes,
+        maxImageBytes,
+        openConfirmDialog,
+    });
 
     // Preferências individuais sem reload (Favorito / Não voltaria — RN-011)
     document.querySelectorAll('[data-preference-group]').forEach((groupEl) => {

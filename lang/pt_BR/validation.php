@@ -38,6 +38,12 @@ return [
         'address' => 'endereço',
         'notes' => 'observações',
         'cover_photo' => 'foto de capa',
+        'visit_date' => 'data da visita',
+        'quantity' => 'quantidade',
+        'unit_price' => 'valor unitário',
+        'photos' => 'fotos',
+        'tag_ids' => 'tags',
+        'new_tag_name' => 'nome da tag',
         'tags' => 'tags',
     ],
 ];

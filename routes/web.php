@@ -9,6 +9,10 @@ use App\Http\Controllers\RestaurantArchiveController;
 use App\Http\Controllers\RestaurantController;
 use App\Http\Controllers\RestaurantPreferenceController;
 use App\Http\Controllers\TagController;
+use App\Http\Controllers\VisitController;
+use App\Http\Controllers\VisitItemController;
+use App\Http\Controllers\VisitPhotoController;
+use App\Http\Controllers\VisitTagController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -25,6 +29,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/restaurants/{restaurant}/archive', [RestaurantArchiveController::class, 'archive'])->name('restaurants.archive');
     Route::post('/restaurants/{restaurant}/restore', [RestaurantArchiveController::class, 'restore'])->name('restaurants.restore');
     Route::put('/restaurants/{restaurant}/preference', [RestaurantPreferenceController::class, 'update'])->name('restaurants.preference.update');
+
+    Route::post('/restaurants/{restaurant}/visits', [VisitController::class, 'store'])->name('restaurants.visits.store');
+    Route::get('/visits/{visit}', [VisitController::class, 'show'])->name('visits.show');
+    Route::patch('/visits/{visit}', [VisitController::class, 'update'])->name('visits.update');
+    Route::delete('/visits/{visit}', [VisitController::class, 'destroy'])->name('visits.destroy');
+
+    Route::post('/visits/{visit}/items', [VisitItemController::class, 'store'])->name('visits.items.store');
+    Route::patch('/visits/{visit}/items/{item}', [VisitItemController::class, 'update'])->name('visits.items.update');
+    Route::delete('/visits/{visit}/items/{item}', [VisitItemController::class, 'destroy'])->name('visits.items.destroy');
+    Route::post('/visits/{visit}/photos', [VisitPhotoController::class, 'store'])->name('visits.photos.store');
+    Route::delete('/visits/{visit}/photos/{photo}', [VisitPhotoController::class, 'destroy'])->name('visits.photos.destroy');
+    Route::put('/visits/{visit}/tags', [VisitTagController::class, 'sync'])->name('visits.tags.sync');
 
     Route::get('/media/{disk}/{path}', [MediaController::class, 'show'])
         ->where('path', '.*')
