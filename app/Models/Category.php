@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CategoryType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -35,5 +36,16 @@ class Category extends Model
     public function restaurants(): HasMany
     {
         return $this->hasMany(Restaurant::class);
+    }
+
+    public function scopeAvailableForGroup(Builder $query, Group $group): Builder
+    {
+        return $query->where(function (Builder $subQuery) use ($group): void {
+            $subQuery->where('type', CategoryType::DEFAULT)
+                ->orWhere(function (Builder $customQuery) use ($group): void {
+                    $customQuery->where('type', CategoryType::CUSTOM)
+                        ->where('group_id', $group->id);
+                });
+        });
     }
 }

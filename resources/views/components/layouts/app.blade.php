@@ -113,5 +113,7 @@
             </a>
         </div>
     </nav>
+
+    <x-confirm-modal />
 </body>
 </html>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CategoryType;
 use App\Enums\GroupInvitationStatus;
 use App\Enums\GroupMemberStatus;
 use App\Models\GroupInvitation;
@@ -38,12 +39,22 @@ class ProfileController extends Controller
                 ->count()
             : 0;
 
+        $customCategoriesCount = $activeGroup
+            ? $activeGroup->categories()->where('type', CategoryType::CUSTOM)->count()
+            : 0;
+
+        $tagsCount = $activeGroup
+            ? $activeGroup->tags()->count()
+            : 0;
+
         return view('profile.index', [
             'user' => $user,
             'activeGroup' => $activeGroup,
             'partner' => $partner,
             'pendingReceivedCount' => $pendingReceivedCount,
             'pendingSentCount' => $pendingSentCount,
+            'customCategoriesCount' => $customCategoriesCount,
+            'tagsCount' => $tagsCount,
         ]);
     }
 }

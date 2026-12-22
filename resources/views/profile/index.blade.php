@@ -65,15 +65,18 @@
                     </div>
                 </a>
 
-                <div class="min-h-[56px] px-5 py-4 flex items-center justify-between gap-3 opacity-60">
-                    <div class="flex items-center gap-3">
-                        <span class="material-symbols-outlined text-secondary">label</span>
-                        <div>
+                <a href="{{ route('taxonomies.index') }}" class="min-h-[56px] px-5 py-4 flex items-center justify-between gap-3 hover:bg-surface-container-low transition-colors">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="material-symbols-outlined text-primary">label</span>
+                        <div class="min-w-0">
                             <p class="text-sm font-semibold text-on-surface">Categorias e tags</p>
-                            <p class="text-xs text-on-surface-variant">Disponível na Fase 2</p>
+                            <p class="text-xs text-on-surface-variant truncate">
+                                {{ $customCategoriesCount }} categoria(s) personalizada(s) · {{ $tagsCount }} tag(s)
+                            </p>
                         </div>
                     </div>
-                </div>
+                    <span class="material-symbols-outlined text-outline shrink-0">chevron_right</span>
+                </a>
 
                 <div class="min-h-[56px] px-5 py-4 flex items-center justify-between gap-3 opacity-60">
                     <div class="flex items-center gap-3">

@@ -40,7 +40,10 @@
                     <form
                         method="POST"
                         action="{{ route('partner.unlink') }}"
-                        onsubmit="return confirm('Tem certeza que deseja encerrar o vínculo? O grupo atual será encerrado e um novo espaço individual será criado para cada um.')"
+                        data-confirm-title="Encerrar vínculo do casal?"
+                        data-confirm-message="O grupo atual será encerrado e um novo espaço individual limpo será criado para cada um. Suas visitas anteriores continuarão acessíveis para leitura em Histórico anterior."
+                        data-confirm-button="Sim, desvincular"
+                        data-confirm-icon="heart_broken"
                     >
                         @csrf
                         <button

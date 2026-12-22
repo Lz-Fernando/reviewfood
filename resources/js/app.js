@@ -405,4 +405,143 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
+
+    // Painel inline de edição (ícone de lápis ao lado do excluir)
+    const closeEditPanel = (panel) => {
+        if (!panel) {
+            return;
+        }
+        panel.classList.add('hidden');
+        const input = panel.querySelector('input[data-original-value]');
+        if (input) {
+            input.value = input.dataset.originalValue;
+            const form = panel.querySelector('form');
+            if (form) {
+                clearFieldError(form, input);
+            }
+        }
+    };
+
+    document.querySelectorAll('[data-toggle-edit]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const targetId = button.dataset.toggleEdit;
+            const targetPanel = targetId ? document.getElementById(targetId) : null;
+            if (!targetPanel) {
+                return;
+            }
+
+            const isOpening = targetPanel.classList.contains('hidden');
+
+            document.querySelectorAll('[data-edit-panel]').forEach((panel) => {
+                if (panel !== targetPanel) {
+                    closeEditPanel(panel);
+                }
+            });
+
+            if (isOpening) {
+                targetPanel.classList.remove('hidden');
+                const input = targetPanel.querySelector('input:not([type="hidden"])');
+                if (input) {
+                    input.focus();
+                    input.select();
+                }
+            } else {
+                closeEditPanel(targetPanel);
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-cancel-edit]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const targetId = button.dataset.cancelEdit;
+            const targetPanel = targetId ? document.getElementById(targetId) : null;
+            closeEditPanel(targetPanel);
+        });
+    });
+
+    // Modal global personalizado de confirmação (substitui window.confirm nativo)
+    const confirmModal = document.getElementById('app-confirm-modal');
+    if (confirmModal) {
+        const titleEl = confirmModal.querySelector('[data-confirm-title-el]');
+        const messageEl = confirmModal.querySelector('[data-confirm-message-el]');
+        const iconEl = confirmModal.querySelector('[data-confirm-icon]');
+        const acceptBtn = confirmModal.querySelector('[data-confirm-accept]');
+        const cancelBtn = confirmModal.querySelector('[data-confirm-cancel]');
+        const backdropEl = confirmModal.querySelector('[data-confirm-backdrop]');
+
+        let pendingForm = null;
+        let lastFocusedTrigger = null;
+
+        const closeConfirmModal = () => {
+            confirmModal.classList.add('hidden');
+            confirmModal.classList.remove('flex');
+            document.body.classList.remove('overflow-hidden');
+            pendingForm = null;
+            if (lastFocusedTrigger) {
+                lastFocusedTrigger.focus();
+                lastFocusedTrigger = null;
+            }
+        };
+
+        const openConfirmModal = (form) => {
+            pendingForm = form;
+            lastFocusedTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+            if (titleEl) {
+                titleEl.textContent = form.dataset.confirmTitle || 'Confirmar ação';
+            }
+            if (messageEl) {
+                messageEl.textContent = form.dataset.confirmMessage || 'Tem certeza que deseja continuar?';
+            }
+            if (acceptBtn) {
+                acceptBtn.textContent = form.dataset.confirmButton || 'Confirmar';
+            }
+            if (iconEl) {
+                iconEl.textContent = form.dataset.confirmIcon || 'delete';
+            }
+
+            confirmModal.classList.remove('hidden');
+            confirmModal.classList.add('flex');
+            document.body.classList.add('overflow-hidden');
+            cancelBtn?.focus();
+        };
+
+        document.querySelectorAll('form[data-confirm-message]').forEach((form) => {
+            form.addEventListener('submit', (event) => {
+                if (form.dataset.confirmed === 'true') {
+                    delete form.dataset.confirmed;
+                    return;
+                }
+
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                openConfirmModal(form);
+            }, true);
+        });
+
+        acceptBtn?.addEventListener('click', () => {
+            if (!pendingForm) {
+                return;
+            }
+
+            const formToSubmit = pendingForm;
+            closeConfirmModal();
+            formToSubmit.dataset.confirmed = 'true';
+
+            if (typeof formToSubmit.requestSubmit === 'function') {
+                formToSubmit.requestSubmit();
+            } else {
+                formToSubmit.submit();
+            }
+        });
+
+        cancelBtn?.addEventListener('click', closeConfirmModal);
+        backdropEl?.addEventListener('click', closeConfirmModal);
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !confirmModal.classList.contains('hidden')) {
+                closeConfirmModal();
+            }
+        });
+    }
 });

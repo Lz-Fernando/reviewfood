@@ -27,5 +27,7 @@ return [
         'password' => 'senha',
         'password_confirmation' => 'confirmação de senha',
         'current_password' => 'senha atual',
+        'category_id' => 'categoria',
+        'tags' => 'tags',
     ],
 ];
