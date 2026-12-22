@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\PartnerController;
+use App\Http\Controllers\PastHistoryController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RestaurantArchiveController;
 use App\Http\Controllers\RestaurantController;
@@ -52,6 +53,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');
     Route::get('/profile/archived', [RestaurantArchiveController::class, 'index'])->name('restaurants.archived');
+    Route::get('/profile/history', [PastHistoryController::class, 'index'])->name('profile.history.index');
+    Route::get('/profile/history/{visit}', [PastHistoryController::class, 'show'])->name('profile.history.show');
 
     Route::get('/profile/partner', [PartnerController::class, 'index'])->name('partner.index');
     Route::post('/profile/partner/invitations', [PartnerController::class, 'storeInvitation'])->name('partner.invitations.store');

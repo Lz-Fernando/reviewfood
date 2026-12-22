@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Enums\CategoryType;
 use App\Enums\GroupInvitationStatus;
 use App\Enums\GroupMemberStatus;
+use App\Enums\GroupStatus;
 use App\Models\GroupInvitation;
+use App\Models\Visit;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -51,6 +53,11 @@ class ProfileController extends Controller
             ? $activeGroup->restaurants()->archived()->count()
             : 0;
 
+        $pastHistoryVisitsCount = Visit::query()
+            ->whereHas('participants', fn ($query) => $query->where('user_id', $user->id))
+            ->whereHas('restaurant.group', fn ($query) => $query->where('status', GroupStatus::INACTIVE))
+            ->count();
+
         return view('profile.index', [
             'user' => $user,
             'activeGroup' => $activeGroup,
@@ -60,6 +67,7 @@ class ProfileController extends Controller
             'customCategoriesCount' => $customCategoriesCount,
             'tagsCount' => $tagsCount,
             'archivedRestaurantsCount' => $archivedRestaurantsCount,
+            'pastHistoryVisitsCount' => $pastHistoryVisitsCount,
         ]);
     }
 }

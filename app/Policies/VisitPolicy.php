@@ -48,6 +48,23 @@ class VisitPolicy
         return false;
     }
 
+    /**
+     * Autoriza consulta estritamente somente leitura em "Perfil > Histórico anterior" (TEL-15),
+     * exigindo grupo encerrado (INACTIVE) e participação registrada em VisitParticipant (RN-026, RNF-SEG-010).
+     */
+    public function viewPastHistory(User $user, Visit $visit): bool
+    {
+        $group = $visit->restaurant?->group;
+
+        if ($group === null || $group->status !== GroupStatus::INACTIVE) {
+            return false;
+        }
+
+        return $visit->participants()
+            ->where('user_id', $user->id)
+            ->exists();
+    }
+
     public function update(User $user, Visit $visit): bool
     {
         return $this->isActiveMemberOfVisitGroup($user, $visit);

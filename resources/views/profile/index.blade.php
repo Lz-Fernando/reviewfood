@@ -91,15 +91,18 @@
                     <span class="material-symbols-outlined text-outline shrink-0">chevron_right</span>
                 </a>
 
-                <div class="min-h-[56px] px-5 py-4 flex items-center justify-between gap-3 opacity-60">
-                    <div class="flex items-center gap-3">
-                        <span class="material-symbols-outlined text-secondary">history</span>
-                        <div>
+                <a href="{{ route('profile.history.index') }}" class="min-h-[56px] px-5 py-4 flex items-center justify-between gap-3 hover:bg-surface-container-low transition-colors">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="material-symbols-outlined text-primary">history</span>
+                        <div class="min-w-0">
                             <p class="text-sm font-semibold text-on-surface">Histórico anterior</p>
-                            <p class="text-xs text-on-surface-variant">Visitas de grupos encerrados (Fase 5)</p>
+                            <p class="text-xs text-on-surface-variant truncate">
+                                {{ $pastHistoryVisitsCount ?? 0 }} visita(s) de grupo(s) encerrado(s) · somente leitura
+                            </p>
                         </div>
                     </div>
-                </div>
+                    <span class="material-symbols-outlined text-outline shrink-0">chevron_right</span>
+                </a>
             </section>
 
             <!-- Logout -->

@@ -35,27 +35,24 @@
 * `VisitController`, `VisitItemController`, `VisitPhotoController`, `VisitTagController`, tela dinâmica `visits/show.blade.php` + `resources/js/visit-workspace.js` e `VisitTest` (6 testes).
 
 ### 2.5 Fase 4 — Avaliações Secretas e Revelação Simultânea (`TEL-07`, `UC-05`) (100% concluída)
-* **Autorização e Domínio (`VisitPolicy::review` e `ReviewService`):**
-  * `VisitPolicy::review()` exige grupo `ACTIVE`, membro `ACTIVE` e vínculo em `visit_participants` (`RN-013`, `RNF-SEG-010`).
-  * `ReviewService::save()` salva rascunho parcial (`DRAFT`, `completed_at = NULL`) e, caso a avaliação já esteja `COMPLETED`, mantém-na `COMPLETED` exigindo as 4 notas inteiras `0..10` para jamais reativar o sigilo após a revelação (`RN-019`, `ck_reviews_completion`).
-  * `ReviewService::complete()` serializa a conclusão com `lockForUpdate()` na visita e registra `COMPLETED` + `completed_at`.
-  * **Sigilo estrito no servidor (`ReviewService::buildVisitReviewState()` — `RF-AVA-005`, `RN-017`, `CT-006`):** enquanto todos os participantes obrigatórios não estiverem `COMPLETED`, **nenhuma nota, média ou comentário do parceiro é incluído no payload HTML/JSON** (expondo apenas `has_completed`); `VisitController::show` e `RestaurantController::show` também removem relações brutas de `reviews` antes de renderizar as views.
-  * Revelação simultânea automática (`REVEALED`) quando ambos concluem (`CT-007`), calculando médias individuais, médias por critério e média geral da visita, que passam a alimentar automaticamente as médias históricas do restaurante (`RN-018`, `RN-028`).
-* **Form Requests, Controller e Interface Dinâmica `TEL-07`:**
-  * `SaveReviewRequest`, `CompleteReviewRequest` (com *fallback* inteligente para notas já salvas no rascunho) e `ReviewController` (`PUT /visits/{visit}/review` e `POST /visits/{visit}/review/complete`).
-  * Bloco interativo `TEL-07` integrado sem reload na `TEL-06` (`visits/show.blade.php` + `resources/js/visit-workspace.js`), com seletores táteis `0–10` acessíveis (`>= 44×44px`, sem scroll horizontal em `360px`), estados *Pendente*, *Aguardando parceiro* e *Revelada* lado a lado, e badges seguros de avaliação na linha do tempo da `TEL-05`.
-* **Testes:** `ReviewTest` (6 cenários cobrindo rascunho/limites `0..10`, `CT-006` sigilo estrito em HTML e JSON, `RF-AVA-007` edição antes da revelação, `CT-007` revelação simultânea + médias do restaurante, `CT-008` edição pós-revelação sem reocultar e `CT-003`/`RNF-SEG-010`). Total da suíte: **96 testes**.
+* `ReviewService` com rascunho (`DRAFT`), conclusão serializada (`lockForUpdate`), **sigilo estrito no servidor (`CT-006`)**, revelação simultânea (`CT-007`) e edição antes/após revelação sem reativar sigilo (`RN-019`, `CT-008`).
+* `SaveReviewRequest`, `CompleteReviewRequest`, `ReviewController`, bloco interativo `TEL-07` sem reload em `TEL-06` + badges seguros na linha do tempo de `TEL-05` e `ReviewTest` (6 testes).
+
+### 2.6 Fase 5 — Indicadores, Filtros e Histórico Anterior Pós-Desvinculação (`TEL-15`, `CT-012`) (100% concluída)
+* **Autorização histórica (`VisitPolicy::viewPastHistory` — `RN-026`, `RNF-SEG-010`):**
+  * Garante acesso estritamente **somente leitura** apenas para visitas pertencentes a grupos encerrados (`GroupStatus::INACTIVE`) nas quais o usuário consta em `visit_participants` (impedindo inclusive que um(a) novo(a) parceiro(a) de um relacionamento futuro acesse memórias de relacionamentos anteriores).
+* **Controller e Views `TEL-15` (`PastHistoryController` + `profile/history/index` & `show`):**
+  * `GET /profile/history` (`profile.history.index`): lista visitas históricas paginadas da mais recente para a mais antiga, com busca *case-insensitive* por nome do restaurante e filtro unificado pelas categorias presentes nas visitas históricas do usuário (incluindo eventuais categorias personalizadas do grupo encerrado), omitindo restaurantes não visitados (`RN-027`) e removendo `reviews` brutas antes da renderização.
+  * `GET /profile/history/{visit}` (`profile.history.show`): detalhe editorial 100% somente leitura (sem formulários ou ações de mutação) exibindo restaurante, data, participantes, tags, itens/totais, galeria de fotos com URLs temporárias assinadas e avaliações reveladas (mantendo ocultas avaliações nunca reveladas antes do encerramento do grupo).
+  * Item **Histórico anterior** ativado com contador dinâmico em `ProfileController` e `resources/views/profile/index.blade.php` (`TEL-10`).
+* **Testes:** `PastHistoryTest` (2 cenários completos validando `CT-012`, `RN-026`, `RN-027`, `RNF-SEG-010` e isolamento contra novo parceiro). Total da suíte: **98 testes**.
 
 ---
 
 ## 3. Próximos Passos
 
-### Fase 5 — Histórico Anterior Pós-Desvinculação (`TEL-15`, `CT-012`) e Consolidação de Acervo
-1. `PastHistoryController` (`GET /profile/history` e `GET /profile/history/{visit}`):
-   * Listar em modo **somente leitura** todas as visitas de grupos encerrados (`INACTIVE`) das quais o usuário foi participante (`VisitParticipant`), com busca por nome do restaurante, filtro de categoria e ordenação por data da visita (`Seção 7.3`, `RN-026`, `RN-027`).
-   * Exibir detalhes completos somente leitura da visita histórica (restaurante, categoria, data, itens/totais, fotos com URL assinada, tags e avaliações reveladas — mantendo ocultas avaliações de visitas que nunca foram reveladas antes do encerramento do grupo).
-2. Ativar o item **Histórico anterior** no menu de `Perfil` (`TEL-10`) com contador de visitas históricas.
-3. Suíte completa de testes `PastHistoryTest` validando `CT-012` ponta a ponta.
-
-### Fase 6 — Hardening Final, Keep-Alive Supabase, Documentação de Operação e Deploy Render Free
-* Workflow `.github/workflows/supabase-keepalive.yml` (`0 12 */3 * *`), endpoint opcional `/health/db` protegido por `X-Health-Token`, Dockerfile/scripts de deploy Render Free, revisão final `CT-001` a `CT-017` e guia de backup/restore (`pg_dump`).
+### Fase 6 — Hardening Final, Keep-Alive Supabase, Backup/Restore e Deploy Render Free
+1. Instalar/verificar `league/flysystem-aws-s3-v3` (para driver `PHOTOS_DISK_DRIVER=s3` em produção no Supabase Storage) e validar cabeçalhos de segurança / `TrustProxies` HTTPS no Render.
+2. Criar endpoint opcional `/health/db` protegido por header secreto `X-Health-Token` + workflow agendado `.github/workflows/supabase-keepalive.yml` (`0 12 */3 * *` — a cada 3 dias, mitigando a pausa de 7 dias do Supabase Free conforme Seção 12.2 / `R-03`).
+3. Criar configuração de container stateless para o **Render Free** (`Dockerfile` / script de entrypoint + `.github/workflows/ci.yml` com PostgreSQL) e guia operacional de backup/restore (`pg_dump` — Seção 12.4).
+4. Revisão final da matriz `CT-001` a `CT-017`.
