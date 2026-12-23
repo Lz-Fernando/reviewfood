@@ -11,7 +11,11 @@
         </p>
     </div>
 
-    @if (session('status') === 'verification-link-sent')
+    @if (session('mail_warning'))
+        <div role="alert" class="mb-5 rounded-lg bg-error-container border border-error/30 px-4 py-3 text-sm text-on-error-container text-left">
+            {{ session('mail_warning') }}
+        </div>
+    @elseif (session('status') === 'verification-link-sent')
         <div role="status" class="mb-5 rounded-lg bg-primary-fixed/60 border border-primary/20 px-4 py-3 text-sm text-on-primary-fixed text-left">
             Um novo link de verificação foi enviado para o seu e-mail.
         </div>
