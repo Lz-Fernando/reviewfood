@@ -30,12 +30,19 @@ composer require league/flysystem-aws-s3-v3
 
 ---
 
-## 3. Configuração do Google OAuth e E-mail Transacional
+## 3. Configuração do Google OAuth e E-mail Transacional via API HTTPS (Brevo Free)
 
 1. No **Google Cloud Console > APIs & Services > Credentials**:
    * Adicione em *Authorized redirect URIs* a URL HTTPS final do Render:
      `https://<seu-servico>.onrender.com/auth/google/callback`
-2. Escolha um provedor SMTP/API gratuito para e-mails de verificação e convites do casal (ex.: **Brevo**, **Resend** ou **Postmark** Free Tier) e preencha `MAIL_*` + `MAIL_FROM_ADDRESS`.
+2. **E-mail Transacional via HTTPS (porta `443`) — Brevo Free (300 e-mails/dia grátis):**
+   * *Por que API HTTPS e não SMTP?* O plano gratuito do Render bloqueia portas de saída SMTP (`25`, `465` e `587`). O driver nativo `MAIL_MAILER=brevo` envia via `https://api.brevo.com/v3/smtp/email` na porta `443`.
+   * Crie uma conta gratuita em https://www.brevo.com.
+   * Em **Senders, Domains & Dedicated IPs > Senders**, confirme o seu endereço de e-mail remetente (`MAIL_FROM_ADDRESS`).
+   * Em **SMTP & API > API Keys**, gere uma chave de API (`xkeysib-...`) e configure no Render:
+     * `MAIL_MAILER=brevo`
+     * `BREVO_API_KEY=xkeysib-...`
+     * `MAIL_FROM_ADDRESS=seuemail@verificado.com`
 
 ---
 

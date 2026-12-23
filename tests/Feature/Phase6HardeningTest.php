@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Mail\GroupInvitationMail;
 use App\Models\User;
 use App\Services\GroupService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -125,5 +129,33 @@ class Phase6HardeningTest extends TestCase
         $this->assertNull($user->avatar_disk);
         $this->assertNull($user->avatar_path);
         Storage::disk('photos')->assertMissing($secondPath);
+    }
+
+    public function test_brevo_https_api_mail_transport_dispatches_transactional_email_over_port_443(): void
+    {
+        Http::fake([
+            'https://api.brevo.com/v3/smtp/email' => Http::response(['messageId' => '<test-123@brevo>'], 201),
+        ]);
+
+        config()->set('mail.default', 'brevo');
+        config()->set('services.brevo.key', 'xkeysib-fake-test-key-999');
+        config()->set('mail.from.address', 'diario@example.com');
+        config()->set('mail.from.name', 'Diário Gastronômico');
+
+        $inviter = User::factory()->create(['name' => 'João Silva', 'email' => 'joao@example.com']);
+        $group = $this->groupService->createPersonalGroup($inviter);
+        $invite = $this->groupService->invite($group, $inviter, 'maria@example.com');
+
+        Mail::mailer('brevo')
+            ->to('maria@example.com')
+            ->send(new GroupInvitationMail($invite['invitation'], $invite['token']));
+
+        Http::assertSent(function (HttpClientRequest $request): bool {
+            return $request->url() === 'https://api.brevo.com/v3/smtp/email'
+                && $request->hasHeader('api-key', 'xkeysib-fake-test-key-999')
+                && ($request['sender']['email'] ?? null) === 'diario@example.com'
+                && ($request['to'][0]['email'] ?? null) === 'maria@example.com'
+                && isset($request['htmlContent']);
+        });
     }
 }

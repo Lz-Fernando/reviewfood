@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 #[Fillable(['name', 'email', 'password', 'google_id', 'avatar_disk', 'avatar_path'])]
 #[Hidden(['password', 'remember_token'])]
@@ -83,5 +85,24 @@ class User extends Authenticatable implements MustVerifyEmail
             $this->avatar_path,
             $ttlMinutes
         );
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        try {
+            parent::sendEmailVerificationNotification();
+        } catch (Throwable $exception) {
+            Log::error('Failed to send email verification notification.', [
+                'user_id' => $this->id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            if (app()->bound('session')) {
+                session()->flash(
+                    'mail_warning',
+                    'Sua conta foi criada, mas não foi possível entregar o e-mail de verificação agora. Toque em "Reenviar e-mail de verificação" em instantes.'
+                );
+            }
+        }
     }
 }
