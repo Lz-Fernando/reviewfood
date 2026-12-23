@@ -179,4 +179,40 @@ class AuthTest extends TestCase
         $response->assertRedirect('/?verified=1');
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
     }
+
+    public function test_user_can_verify_email_from_another_device_without_session_and_with_email_tracker_params(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $verificationUrl = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            [
+                'id' => $user->id,
+                'hash' => sha1($user->email),
+            ]
+        );
+
+        // Simula clique vindo do celular (sem sessão autenticada) com parâmetros extras de tracking (Brevo/Outlook)
+        $trackedUrl = $verificationUrl.'&_se=brevo_tracker_123&utm_source=transactional';
+
+        $this->get($trackedUrl)
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status');
+
+        $this->assertGuest();
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+
+        // Assinatura adulterada continua sendo bloqueada com 403
+        $otherUnverified = User::factory()->unverified()->create();
+        $tamperedUrl = route('verification.verify', [
+            'id' => $otherUnverified->id,
+            'hash' => sha1($otherUnverified->email),
+            'expires' => now()->addMinutes(60)->getTimestamp(),
+            'signature' => 'assinatura-invalida',
+        ]);
+
+        $this->get($tamperedUrl)->assertForbidden();
+        $this->assertFalse($otherUnverified->fresh()->hasVerifiedEmail());
+    }
 }
